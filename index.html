@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Organigrama · Grupo Camejo</title>
+<meta name="theme-color" content="#14181C">
+<script>
+// Mismo tema que Maps: respeta la preferencia guardada (gc_tema_v1) o la del sistema.
+(function(){
+  try{
+    var p = localStorage.getItem('gc_tema_v1') || 'sistema';
+    var claro = p === 'claro' || (p === 'sistema' && window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches);
+    document.documentElement.setAttribute('data-theme', claro ? 'claro' : 'oscuro');
+  }catch(e){}
+})();
+</script>
+<style>
+  :root{
+    --bg:#14181C;
+    --surface:#1E242B;
+    --surface-2:#262D35;
+    --line:#333B44;
+    --text:#EDEFF1;
+    --text-dim:#9AA4AE;
+    --accent:#C4D600;
+    --teal:#4FA8A0;
+    --danger:#D65F5F;
+    --radius:14px;
+  }
+  html[data-theme="claro"]{
+    --bg:#F2F4F6;
+    --surface:#FFFFFF;
+    --surface-2:#E9ECEF;
+    --line:#D7DCE1;
+    --text:#1B2126;
+    --text-dim:#63707A;
+    --teal:#2F8F87;
+    --danger:#C0392B;
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%; -moz-text-size-adjust:100%; text-size-adjust:100%;}
+  html,body{height:100%;margin:0;}
+  body{
+    font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    overflow:hidden;
+  }
+
+  /* ---------- Carga (misma fachada que los avisos "Cerrando sesión…" de Maps) ---------- */
+  .cs-overlay{
+    position:fixed; inset:0; z-index:10000; display:flex; align-items:center; justify-content:center;
+    padding:20px; background:var(--bg);
+    padding-top:calc(20px + env(safe-area-inset-top)); padding-bottom:calc(20px + env(safe-area-inset-bottom));
+  }
+  .cs-overlay[hidden]{ display:none; }
+  .cs-card{
+    width:100%; max-width:320px; background:var(--surface); color:var(--text);
+    border:1px solid var(--line); border-radius:16px; padding:20px;
+    box-shadow:0 12px 40px rgba(0,0,0,.35);
+  }
+  .cs-cargando{ display:flex; align-items:center; gap:12px; font-weight:600; font-size:15px; }
+  .cs-spin{
+    flex:0 0 auto; width:20px; height:20px; border-radius:50%;
+    border:3px solid var(--line); border-top-color:var(--teal);
+    animation:csGira .8s linear infinite;
+  }
+  @keyframes csGira{ to{ transform:rotate(360deg); } }
+  .cs-texto{ font-size:13px; color:var(--text-dim); line-height:1.4; margin-top:8px; }
+  .cs-error{ color:var(--danger); }
+
+  @media (prefers-reduced-motion: reduce){
+    .cs-spin{ animation-duration:2.4s; }
+  }
+
+  .app{position:fixed;inset:0;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+  .app[hidden]{display:none}
+  .bar{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--surface)}
+  .bar h1{font-size:15px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .btn{background:var(--surface-2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 11px;font-size:13px;font-weight:600;cursor:pointer}
+  .btn.p{background:var(--accent);color:#14181C;border-color:var(--accent)}
+  .lienzo{flex:1;overflow:auto;padding:16px 12px 40px;-webkit-overflow-scrolling:touch}
+  .col{max-width:560px;margin:0 auto}
+  .nodo{position:relative;background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--nv,#888);border-radius:var(--radius);padding:10px 12px;cursor:pointer;text-align:left;width:100%;color:var(--text);font:inherit;display:block}
+  .nodo .pu{font-size:12px;color:var(--text-dim)}
+  .nodo .nm{font-weight:700;font-size:14px;margin:2px 0}
+  .nodo .meta{font-size:11px;color:var(--text-dim)}
+  .yo{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent);cursor:default}
+  .enlace{width:2px;height:16px;background:var(--line);margin:0 auto}
+  .tit{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-dim);margin:14px 2px 8px}
+  .arbol,.arbol ul{list-style:none;margin:0;padding:0}
+  .arbol ul{margin-left:14px;padding-left:10px;border-left:2px solid var(--line)}
+  .arbol li{margin:8px 0}
+  .arbol summary{list-style:none;display:flex;gap:6px;align-items:stretch}
+  .arbol summary::-webkit-details-marker{display:none}
+  .arbol .tg{flex:0 0 34px;display:flex;align-items:center;justify-content:center;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;font-size:12px;font-weight:700;color:var(--text-dim)}
+  .arbol .tg.v{visibility:hidden}
+  .arbol summary .nodo{flex:1}
+  .buscar{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--text);font-size:15px;margin-top:12px}
+  .res{margin-top:8px;display:grid;gap:6px;max-height:260px;overflow:auto}
+  .cs-card.g{max-width:420px}
+
+  .campo{width:100%;height:46px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--text);font-size:15px;margin-top:10px;display:block}
+  .chk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-dim);margin-top:12px}
+  .btn.w{width:100%;height:46px;margin-top:14px;font-size:15px}
+</style>
+</head>
+<body>
+
+<div class="cs-overlay" id="cargaOrganigrama" role="status" aria-live="polite">
+  <div class="cs-card">
+    <div class="cs-cargando"><div class="cs-spin" aria-hidden="true"></div><span id="cargaTitulo">Cargando organigrama…</span></div>
+    <div class="cs-texto" id="cargaTexto">Ubicando tu puesto, a tus jefes hasta Dirección y a tu equipo.</div>
+  </div>
+</div>
+
+
+<div class="app" id="app" hidden>
+  <div class="bar"><h1 id="ttl">Organigrama · Grupo Camejo</h1>
+    <button class="btn" id="bYo" hidden>Mi puesto</button>
+    <button class="btn p" id="bBus">Buscar</button>
+    <button class="btn" id="bSalir">Salir</button></div>
+  <div class="lienzo"><div class="col" id="col"></div></div>
+</div>
+<div class="cs-overlay" id="selector" hidden>
+  <div class="cs-card g"><div style="font-weight:700;font-size:15px">¿Desde qué puesto quieres ver el organigrama?</div>
+    <div class="cs-texto">Escribe tu ID/SKU o tu nombre.</div>
+    <input class="buscar" id="q" placeholder="ID/SKU o nombre" autocomplete="off" inputmode="search">
+    <div class="res" id="res"></div>
+    <button class="btn" id="bCerrar" style="margin-top:10px" hidden>Cancelar</button></div>
+</div>
+
+<div class="cs-overlay" id="login" hidden>
+  <div class="cs-card g">
+    <div style="font-weight:700;font-size:16px">Organigrama · Grupo Camejo</div>
+    <div class="cs-texto" id="lgAviso">Inicia sesión para continuar.</div>
+    <form id="fLogin" autocomplete="on">
+      <input class="campo" id="lgCorreo" type="text" autocomplete="username" placeholder="Correo o teléfono" autocapitalize="none" spellcheck="false">
+      <input class="campo" id="lgCodigo" type="password" autocomplete="current-password" placeholder="Código de acceso">
+      <label class="chk"><input type="checkbox" id="lgRec"> Recordarme en este dispositivo</label>
+      <button class="btn p w" id="lgBtn" type="submit">Entrar</button>
+    </form>
+  </div>
+</div>
+
+<script>
+// Gancho para la siguiente etapa: cuando el organigrama esté listo, llamar a ocultarCarga().
+// Si algo falla, mostrarErrorCarga('mensaje') deja el aviso con la misma fachada.
+function ocultarCarga(){ var el = document.getElementById('cargaOrganigrama'); if(el) el.hidden = true; }
+function mostrarErrorCarga(msg){
+  document.getElementById('cargaTitulo').textContent = 'No se pudo cargar';
+  var t = document.getElementById('cargaTexto'); t.textContent = msg || 'Revisa tu conexión e inténtalo de nuevo.'; t.classList.add('cs-error');
+  var s = document.querySelector('#cargaOrganigrama .cs-spin'); if(s) s.style.display = 'none';
+}
+</script>
+<script>
+var D=null, NIV={}, P={}, H={}, YO=null, ACT=null;
+function indexar(d){D=d;NIV=d.c||{};P={};H={};
+D.p.forEach(function(r){P[r[0]]={id:r[0],n:r[1],pu:r[2],su:r[3],nv:r[4],j:r[5]};H[r[0]]=[];});
+Object.keys(P).forEach(function(k){var j=P[k].j; if(j!=null&&H[j]) H[j].push(k);});
+Object.keys(H).forEach(function(k){H[k].sort(function(a,b){return P[a].nv-P[b].nv||P[a].n.localeCompare(P[b].n);});});
+}
+function key(v){return (v in P)?v:(String(v) in P?String(v):null);}
+function tc(s){return s.toLowerCase().replace(/(^|[\s.-])([a-záéíóúñü])/g,function(m,a,b){return a+b.toUpperCase();}).replace(/\s(De|Del|La|Las|Los|Y)\s/g,function(m){return m.toLowerCase();});}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function idTxt(p){return /^n/.test(String(p.id))?'Sin ID':'ID '+p.id;}
+function card(p,yo){return '<button class="nodo'+(yo?' yo':'')+'" style="--nv:#'+(NIV[p.nv]||'888')+'" data-id="'+esc(p.id)+'"><div class="pu">'+esc(p.pu)+'</div><div class="nm">'+esc(tc(p.n))+'</div><div class="meta">'+idTxt(p)+' · '+esc(p.su||'')+'</div></button>';}
+function arbol(id,abierto){var p=P[id],hs=H[id];
+  if(!hs.length) return '<li><div class="summary-fake" style="display:flex;gap:6px"><span class="tg v"></span><div style="flex:1">'+card(p)+'</div></div></li>';
+  return '<li><details'+(abierto?' open':'')+'><summary><span class="tg">'+hs.length+'</span>'+card(p)+'</summary><ul>'+hs.map(function(h){return arbol(h,false);}).join('')+'</ul></details></li>';}
+function pintar(id){
+  id=key(id); if(!id) return; ACT=id; var p=P[id], arr=[], x=p.j;
+  while(x!=null&&P[x]){arr.unshift(x);x=P[x].j;}
+  var h='';
+  if(arr.length){h+='<div class="tit">Jefes hasta Dirección</div>'; arr.forEach(function(a){h+=card(P[a])+'<div class="enlace"></div>';});}
+  h+=card(p,true);
+  var n=H[id].length;
+  h+='<div class="tit">'+(n?('Equipo directo ('+n+')'):'Sin personal a cargo')+'</div>';
+  if(n) h+='<ul class="arbol">'+H[id].map(function(k){return arbol(k,false);}).join('')+'</ul>';
+  var c=document.getElementById('col'); c.innerHTML=h;
+  document.getElementById('ttl').textContent=p.pu;
+  document.getElementById('bYo').hidden=(YO==null||YO===id);
+  document.querySelector('.lienzo').scrollTop=0;
+  try{history.replaceState(null,'','?id='+encodeURIComponent(id));}catch(e){}
+}
+function abrirSel(canc){var s=document.getElementById('selector');s.hidden=false;document.getElementById('bCerrar').hidden=!canc;var q=document.getElementById('q');q.value='';lista('');setTimeout(function(){q.focus();},50);}
+function lista(t){t=t.trim().toLowerCase();if(!t){document.getElementById('res').innerHTML='';return;}
+  var r=Object.keys(P).map(function(k){return P[k];}).filter(function(p){return String(p.id).toLowerCase()===t||p.n.toLowerCase().indexOf(t)>-1||(String(p.id).indexOf(t)===0&&!/^n/.test(String(p.id)));}).slice(0,8);
+  document.getElementById('res').innerHTML=r.length?r.map(function(p){return card(p);}).join(''):'<div class="cs-texto">Sin resultados.</div>';}
+document.getElementById('q').addEventListener('input',function(e){lista(e.target.value);});
+document.getElementById('res').addEventListener('click',function(e){var b=e.target.closest('.nodo');if(!b)return;
+  YO=b.dataset.id; try{localStorage.setItem('gc_org_yo',YO);}catch(_){} document.getElementById('selector').hidden=true; pintar(YO);});
+document.getElementById('col').addEventListener('click',function(e){var b=e.target.closest('.nodo');if(!b||b.classList.contains('yo'))return;
+  if(b.closest('summary')&&e.target.closest('.nodo')&&false)return; e.preventDefault(); pintar(b.dataset.id);});
+document.getElementById('bYo').onclick=function(){pintar(YO);};
+document.getElementById('bBus').onclick=function(){abrirSel(true);};
+document.getElementById('bCerrar').onclick=function(){document.getElementById('selector').hidden=true;};
+function arrancar(){
+  try{
+    var u=new URLSearchParams(location.search).get('id'), g=null;
+    try{g=localStorage.getItem('gc_org_yo');}catch(_){}
+    var ini=key(u)||key(g);
+    if(!ini){ocultarCarga();document.getElementById('app').hidden=false;abrirSel(false);return;}
+    YO=key(g)||ini; if(u&&key(u)&&!key(g)) YO=key(u);
+    document.getElementById('app').hidden=false; pintar(ini); ocultarCarga();
+  }catch(e){mostrarErrorCarga('No se pudo armar el organigrama.');}
+}
+var API='https://catalogo-labarata-proxy.catalogo-labarata.workers.dev', CORREO_OK='coodinadorgenref@gmail.com', CLAVE='gc_org_sesion_v1', SES=null;
+function post(o){return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(o)}).then(function(r){return r.text();}).then(function(t){try{return JSON.parse(t);}catch(e){throw new Error('Respuesta inválida del servidor.');}});}
+function leerSes(){try{return JSON.parse(sessionStorage.getItem(CLAVE)||localStorage.getItem(CLAVE)||'null');}catch(e){return null;}}
+function guardarSes(s,rec){try{sessionStorage.setItem(CLAVE,JSON.stringify(s));if(rec)localStorage.setItem(CLAVE,JSON.stringify(s));}catch(e){}}
+function borrarSes(){try{sessionStorage.removeItem(CLAVE);localStorage.removeItem(CLAVE);}catch(e){}}
+function mostrarCarga(){var o=document.getElementById('cargaOrganigrama');o.hidden=false;document.getElementById('cargaTitulo').textContent='Cargando organigrama…';var t=document.getElementById('cargaTexto');t.textContent='Ubicando tu puesto, a tus jefes hasta Dirección y a tu equipo.';t.classList.remove('cs-error');var s=o.querySelector('.cs-spin');if(s)s.style.display='';}
+function mostrarLogin(msg){ocultarCarga();document.getElementById('app').hidden=true;document.getElementById('selector').hidden=true;
+  var a=document.getElementById('lgAviso');a.textContent=msg||'Inicia sesión para continuar.';a.classList.toggle('cs-error',!!msg);
+  document.getElementById('lgBtn').disabled=false;document.getElementById('login').hidden=false;
+  setTimeout(function(){document.getElementById('lgCorreo').focus();},50);}
+function cargar(){
+  mostrarCarga();
+  post({action:'obtenerOrganigrama',correo:SES.correo,token:SES.token}).then(function(d){
+    if(d.sesionInvalida){borrarSes();SES=null;mostrarLogin('Tu sesión venció. Inicia sesión de nuevo.');return;}
+    if(!d.success){if(/autorizado/i.test(d.message||'')){cerrarServidor();mostrarLogin('Esta cuenta no tiene acceso al organigrama.');return;}throw new Error(d.message);}
+    indexar(d);arrancar();
+  }).catch(function(e){mostrarErrorCarga((e&&e.message)||'No se pudieron cargar los datos. Revisa tu conexión e inténtalo de nuevo.');});
+}
+function cerrarServidor(){if(!SES)return;try{fetch(API,{method:'POST',keepalive:true,headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'cerrarSesionServidor',correo:SES.correo,token:SES.token})}).catch(function(){});}catch(e){}borrarSes();SES=null;}
+document.getElementById('fLogin').addEventListener('submit',function(ev){ev.preventDefault();
+  var correo=document.getElementById('lgCorreo').value.trim(),cod=document.getElementById('lgCodigo').value.trim(),rec=document.getElementById('lgRec').checked,a=document.getElementById('lgAviso'),b=document.getElementById('lgBtn');
+  if(!correo||!cod){a.textContent='Escribe tu correo/teléfono y tu código de acceso.';a.classList.add('cs-error');return;}
+  b.disabled=true;a.textContent='Validando…';a.classList.remove('cs-error');
+  post({action:'login',app:'organigrama',correo:correo,codigoAcceso:cod,dispositivo:'Organigrama GC - navegador',recordarme:rec}).then(function(d){
+    if(!d.success){a.textContent=d.message||'No se pudo iniciar sesión.';a.classList.add('cs-error');b.disabled=false;return;}
+    SES={correo:d.correo,token:d.token};
+    if(String(d.correo||'').toLowerCase().trim()!==CORREO_OK){cerrarServidor();a.textContent='Esta cuenta no tiene acceso al organigrama.';a.classList.add('cs-error');b.disabled=false;return;}
+    guardarSes(SES,rec);document.getElementById('lgCodigo').value='';document.getElementById('login').hidden=true;cargar();
+  }).catch(function(e){a.textContent='Error de conexión: '+e.message;a.classList.add('cs-error');b.disabled=false;});
+});
+document.getElementById('bSalir').onclick=function(){cerrarServidor();setTimeout(function(){location.reload();},60);};
+SES=leerSes();
+if(SES&&String(SES.correo||'').toLowerCase().trim()===CORREO_OK&&SES.token){cargar();}else{borrarSes();SES=null;mostrarLogin();}
+</script>
+</body>
+</html>
