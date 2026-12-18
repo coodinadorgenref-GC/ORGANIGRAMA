@@ -526,8 +526,25 @@ function pcalcula(id){
   var v=pvis(id);if(!A[id])A[id]=[-BW/2,0];
   for(var i=v.anc.length-1;i>=0;i--){var a=v.anc[i];if(!A[a]){var ch=i+1<v.anc.length?v.anc[i+1]:id;A[a]=[A[ch][0],A[ch][1]-BH-GY];}}
   var vv=v.anc.concat([id]);v.dn.forEach(function(d){vv.push(d[1]);});
+  var vis={};vv.forEach(function(k){vis[k]=1;});Object.keys(A).forEach(function(k){if(!vis[k])delete A[k];});
   var occ=function(){var o={};vv.forEach(function(k){if(A[k])o[k]=A[k];});return o;};
-  v.grp.forEach(function(g){var P=A[g[0]];if(!P)return;var miss=g[1].filter(function(c){return !A[c];});if(!miss.length)return;var tot=miss.length*BW+(miss.length-1)*GX,x=P[0]+BW/2-tot/2,y=P[1]+BH+GY;miss.forEach(function(c){x=libre(x,y,occ());A[c]=[Math.round(x),Math.round(y)];x+=BW+GX;});});
+  function cadena(k){var c=[],s2={},x=PE[k].j;while(x!=null&&PE[x]&&!s2[x]){s2[x]=1;c.push(x);x=PE[x].j;}return c;}
+  v.grp.forEach(function(g){var P=A[g[0]];if(!P)return;var miss=g[1].filter(function(c){return !A[c];});if(!miss.length)return;
+    var tot=miss.length*BW+(miss.length-1)*GX,x=P[0]+BW/2-tot/2,y=P[1]+BH+GY;
+    if(miss.length===g[1].length){
+      /* Rama nueva: sus hijos van juntos y centrados bajo su jefe; si estorban a otras ramas, éstas se recorren a los lados (con todo su equipo) para que nunca se mezclen. */
+      var ex={};ex[g[0]]=1;cadena(g[0]).forEach(function(a){ex[a]=1;});miss.forEach(function(c){ex[c]=1;});
+      var pc=P[0]+BW/2,L=x,R=x+tot,dR=0,dL=0,pa=[g[0]].concat(cadena(g[0])),on={};for(var ii=1;ii<pa.length;ii++)on[pa[ii]]=pa[ii-1];
+      /* Cada puesto se va al lado de su RAMA completa (la que cuelga de la cadena de jefes de este puesto), así un equipo nunca se parte. */
+      var lado=function(k){var r=k,n=0;while(PE[r]&&PE[r].j!=null&&!on[PE[r].j]&&n++<60)r=PE[r].j;var c0=PE[r]&&on[PE[r].j];if(c0&&A[r]&&A[c0])return (A[r][0]+BW/2)>=(A[c0][0]+BW/2);return (A[k][0]+BW/2)>=pc;};
+      var LD={};Object.keys(A).forEach(function(k){if(!ex[k])LD[k]=lado(k);});
+      Object.keys(A).forEach(function(k){if(ex[k])return;var q=A[k];if(Math.abs(q[1]-y)>=BH+8)return;if(LD[k])dR=Math.max(dR,R+GX-q[0]);else dL=Math.max(dL,q[0]+BW+GX-L);});
+      if(dR>0||dL>0)Object.keys(A).forEach(function(k){if(ex[k])return;var q=A[k];if(LD[k])q[0]=Math.round(q[0]+dR);else q[0]=Math.round(q[0]-dL);});
+      miss.forEach(function(c){A[c]=[Math.round(x),Math.round(y)];x+=BW+GX;});
+    }else{
+      miss.forEach(function(c){x=libre(x,y,occ());A[c]=[Math.round(x),Math.round(y)];x+=BW+GX;});
+    }
+  });
   var out=[],lines=[],by={};
   v.anc.forEach(function(a,i){out.push({id:a,x:A[a][0],y:A[a][1],up:true});lines.push([a,i+1<v.anc.length?v.anc[i+1]:id]);});
   out.push({id:id,x:A[id][0],y:A[id][1]});v.dn.forEach(function(d){out.push({id:d[1],x:A[d[1]][0],y:A[d[1]][1]});lines.push([d[0],d[1]]);});
@@ -737,9 +754,10 @@ function vistaInicial(){
 
 /* ───────── Organizar automáticamente + riel de herramientas ───────── */
 /* Relaciones transversales (líneas punteadas) y puestos que faltaban. Se agregan una sola vez (B.tv). */
+var NUEVOS=[];
 function asegura(){
-  if(B.tv)return false;B.tv=1;
-  function nu(o){if(!N(o.id))B.nodos.push(o);}
+  if(B.tv)return false;B.tv=1;NUEVOS=[];
+  function nu(o){if(!N(o.id)){B.nodos.push(o);NUEVOS.push(o.id);}}
   function ar(a,b,o){if(!N(a)||!N(b))return;if(B.aristas.some(function(e){return e.a===a&&e.b===b;}))return;var e={a:a,b:b,m:'v'};for(var k in o)e[k]=o[k];B.aristas.push(e);}
   var T={tv:1,ds:1};
   nu({id:'ag_jtm',k:'puesto',x:0,y:0,w:260,h:120,t:'Jefe de talleres y mecánicos',l:['Miguel Anselmo Pérez Yam','Ve todos los talleres y mecánicos'],i:'24199'});
@@ -754,6 +772,15 @@ function asegura(){
   nt('au_ca','Audita todas las unidades de negocio y sus talleres');
   nt('au_ac','Supervisa arqueos de caja de todas las unidades');
   return true;
+}
+/* Coloca solo los puestos agregados (junto a su jefe) sin mover nada de lo que el usuario ya acomodó. */
+function ubicaNuevos(){
+  NUEVOS.forEach(function(id){var n=N(id);if(!n||n.k==='texto')return;var pa=null;B.aristas.forEach(function(e){if(e.b===id&&!e.tv&&N(e.a))pa=N(e.a);});
+    var x=pa?pa.x:0,y=pa?pa.y+pa.h+70:0,ok;
+    do{ok=true;for(var i=0;i<B.nodos.length;i++){var q=B.nodos[i];if(q===n||q.k==='texto')continue;
+      if(x<q.x+q.w+20&&x+n.w+20>q.x&&y<q.y+q.h+20&&y+n.h+20>q.y){x=q.x+q.w+40;ok=false;break;}}}while(!ok);
+    n.x=x;n.y=y;});
+  NUEVOS=[];
 }
 function organiza(){
   var ch={},ya={},GX=40,GY=70,GP=22,IN=40;
@@ -800,7 +827,7 @@ function cargar(){
     if(d.sesionInvalida){vencida();return;}
     if(!d.success){if(/autorizado/i.test(d.message||'')){cerrarServidor();mostrarLogin('Esta cuenta no tiene acceso al organigrama.');return;}throw new Error(d.message);}
     if(!d.tablero)throw new Error('El servidor no devolvió el tablero. Falta desplegar la última versión (dep).');
-    B=d.tablero;UNDO=[];PEND=false;SEL=null;SELE=-1;MS=[];var nuevo=false;iniciaPersonas(d.personas);nuevo=asegura();if(!d.guardado||nuevo)organiza();
+    B=d.tablero;UNDO=[];PEND=false;SEL=null;SELE=-1;MS=[];var nuevo=false;iniciaPersonas(d.personas);nuevo=asegura();if(!d.guardado)organiza();else if(nuevo)ubicaNuevos();
     iniciaPersonas(d.personas);$('app').hidden=false;render();ajustar();vistaInicial();ocultarCarga();est(d.guardado&&!nuevo?'Guardado ✓':'Versión inicial');if(nuevo)cambia();
   }).catch(function(e){mostrarErrorCarga((e&&e.message)||'No se pudieron cargar los datos. Revisa tu conexión e inténtalo de nuevo.');});
 }
