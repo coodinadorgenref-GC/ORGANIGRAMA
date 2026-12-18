@@ -554,7 +554,7 @@ function pdibuja(){
     e.innerHTML='<div class="pu"></div><div class="nm"></div><div class="meta"><span class="mid"></span><span class="sp"> · </span><span class="su" data-ph="sucursal o área"></span></div>';
     e.querySelector('.mid').textContent=idTxt(p);pllena(e,o.id);
     if(n&&!o.up&&o.id!==ACT){var c=document.createElement('div');c.className='cnt';c.textContent=(EXP[o.id]?'▴ ':'▾ ')+n;c.title=EXP[o.id]?'Contraer':'Expandir';e.appendChild(c);}
-    if(o.id!==ACT){var g=document.createElement('div');g.className='go';g.textContent='◎';g.title='Ver desde este puesto';e.appendChild(g);}
+    if(o.id!==ACT){var g=document.createElement('div');g.className='go';var xp=!o.up&&(HJ[o.id]||[]).length>0;g.textContent=xp?(EXP[o.id]?'⊖':'⊕'):'◎';g.title=xp?(EXP[o.id]?'Contraer esta rama':'Desplegar aquí (sin ocultar los demás)'):'Ver desde este puesto';e.appendChild(g);}
     wd.appendChild(e);PEL[o.id]=e;pposiciona(o.id);
   });
   plineas();
@@ -576,7 +576,9 @@ function pajustar(){
   pvista();
 }
 function pzoom(f,cx,cy){var r=$('pstage').getBoundingClientRect();if(cx==null){cx=r.width/2;cy=r.height/2;}var k=Math.min(2.5,Math.max(.12,PV.k*f)),wx=(cx-PV.x)/PV.k,wy=(cy-PV.y)/PV.k;PV.k=k;PV.x=cx-wx*k;PV.y=cy-wy*k;pvista();}
-function ptoggle(id){if(id===ACT)return;if(EXP[id])delete EXP[id];else EXP[id]=true;pintaPersona(ACT,true);cambia();}
+function ptoggle(id,fit){if(id===ACT)return;var abre=!EXP[id];if(abre)EXP[id]=true;else delete EXP[id];pintaPersona(ACT,true);if(abre&&fit)pverRama(id);cambia();}
+/* Si la rama recién abierta queda fuera de pantalla, se ajusta el zoom para ver todo en la misma página (sin mover ni ocultar nada). */
+function pverRama(id){var r=$('pstage').getBoundingClientRect(),ok=r.width>0;[id].concat(HJ[id]||[]).forEach(function(k){var o=PL.by[k];if(!o)return;var x=o.x*PV.k+PV.x,y=o.y*PV.k+PV.y;if(x<0||y<0||x+BW*PV.k>r.width||y+BH*PV.k>r.height)ok=false;});if(!ok)pajustar();}
 
 /* Selección y barra de acciones (igual que en el tablero) */
 function pselecciona(id){var o=PSEL;PSEL=id;if(o&&PEL[o])PEL[o].classList.remove('sel');if(id&&PEL[id])PEL[id].classList.add('sel');pbarra();}
@@ -594,7 +596,7 @@ function pbarra(){
   var id=PSEL,n=(HJ[id]||[]).length,f=B.pv&&B.pv.pos&&B.pv.pos[ACT],mov=false;
   b('Editar',function(){pedita(id,'nm');});
   var ci=document.createElement('input');ci.type='color';ci.value=dp(id).c||('#'+(NIV[PE[id].nv]||'888888'));ci.title='Color';ci.style.cssText='width:38px;height:34px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);padding:2px;flex:0 0 auto';ci.onchange=function(){empuja();aplicaTexto(id,{c:ci.value});if(PEL[id])pllena(PEL[id],id);cambia();};a.appendChild(ci);
-  if(n&&id!==ACT)b((EXP[id]?'Contraer ▴ ':'Expandir ▾ ')+n,function(){ptoggle(id);});
+  if(n&&id!==ACT)b((EXP[id]?'Contraer ▴ ':'Expandir ▾ ')+n,function(){ptoggle(id,true);});
   if(id!==ACT)b('Ver desde este puesto',function(){pintaPersona(id);});
   if(mov)b('Volver a su lugar',function(){empuja();delete f[id];if(!Object.keys(f).length)delete B.pv.pos[ACT];pintaPersona(ACT,true);cambia();});
   a.hidden=false;
@@ -638,11 +640,11 @@ pw.addEventListener('focusout',function(e){
   setTimeout(function(){var c2=PEL[PEDIT];if(PEDIT&&!(c2&&c2.contains(document.activeElement)))pcommit();},0);
 });
 
-/* Toque sobre un recuadro: ◎ = ver desde ese puesto, ▾ = expandir/contraer, dos toques seguidos = editar */
+/* Toque sobre un recuadro: ⊕/⊖ y ▾ = desplegar/contraer en el mismo lugar (◎ = ver desde ese puesto, en puestos sin equipo), dos toques seguidos = editar */
 function ptap(g){
   var tg=g.tg,id=g.id;
-  if(tg.classList.contains('go')){pintaPersona(id);return;}
-  if(tg.classList.contains('cnt')){ptoggle(id);return;}
+  if(tg.classList.contains('go')){var oo=PL.by[id];if(oo&&!oo.up&&id!==ACT&&(HJ[id]||[]).length)ptoggle(id,true);else pintaPersona(id);return;}
+  if(tg.classList.contains('cnt')){ptoggle(id,true);return;}
   var t=Date.now();
   if(TAP&&TAP.id===id&&t-TAP.t<450){TAP=null;pedita(id,tg.closest('.pu')?'pu':tg.closest('.meta')?'su':'nm');return;}
   TAP={id:id,t:t};
