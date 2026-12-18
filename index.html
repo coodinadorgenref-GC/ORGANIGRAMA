@@ -473,7 +473,7 @@ function idTxt(p){return /^n/.test(p.id)?'Sin ID':'ID/SKU '+p.id;}
 /* Texto de cada persona = el del Excel + lo corregido aquí (B.pv.txt).
    Cada corrección se refleja también en los recuadros del tablero ligados a esa persona, y al revés.
    Posiciones manuales: B.pv.pos[puesto desde el que se mira][persona] = [dx,dy] sobre el orden automático. */
-function pvd(){if(!B.pv||typeof B.pv!=='object')B.pv={};if(!B.pv.pos)B.pv.pos={};if(!B.pv.abs)B.pv.abs={};if(!B.pv.exp)B.pv.exp={};if(!B.pv.ln)B.pv.ln={};if(!B.pv.txt)B.pv.txt={};if(!B.pv.sh)B.pv.sh={};return B.pv;}
+function pvd(){if(!B.pv||typeof B.pv!=='object')B.pv={};if(!B.pv.pos)B.pv.pos={};if(!B.pv.abs)B.pv.abs={};if(!B.pv.exp)B.pv.exp={};if(!B.pv.ln)B.pv.ln={};if(!B.pv.txt)B.pv.txt={};if(!B.pv.sh)B.pv.sh={};if(!B.pv.hid)B.pv.hid={};return B.pv;}
 function base(id){var p=PE[id];return{pu:p.pu,nm:tc(p.n),su:p.su||'',c:''};}
 function dp(id){var b=base(id),o=(B&&B.pv&&B.pv.txt&&B.pv.txt[id])||{};return{pu:o.pu!=null?o.pu:b.pu,nm:o.nm!=null?o.nm:b.nm,su:o.su!=null?o.su:b.su,c:o.c||''};}
 function nombreK(s){return norm(s).replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();}
@@ -526,11 +526,20 @@ function pcalcula(id){
   var v=pvis(id);if(!A[id])A[id]=[-BW/2,0];
   for(var i=v.anc.length-1;i>=0;i--){var a=v.anc[i];if(!A[a]){var ch=i+1<v.anc.length?v.anc[i+1]:id;A[a]=[A[ch][0],A[ch][1]-BH-GY];}}
   var vv=v.anc.concat([id]);v.dn.forEach(function(d){vv.push(d[1]);});
-  var vis={};vv.forEach(function(k){vis[k]=1;});Object.keys(A).forEach(function(k){if(!vis[k])delete A[k];});
+  /* Al contraer una rama se guarda dónde acomodaste a cada puesto (relativo a su jefe, B.pv.hid) para volver a ponerlo igual cuando la expandas. */
+  var vis={};vv.forEach(function(k){vis[k]=1;});var HD=Pv.hid[id]||(Pv.hid[id]={}),oc=Object.keys(A).filter(function(k){return !vis[k];});
+  oc.forEach(function(k){var j=PE[k]&&PE[k].j,Q=j!=null&&A[j];if(Q)HD[k]=[A[k][0]-Q[0],A[k][1]-Q[1]];});
+  oc.forEach(function(k){delete A[k];});
   var occ=function(){var o={};vv.forEach(function(k){if(A[k])o[k]=A[k];});return o;};
   function cadena(k){var c=[],s2={},x=PE[k].j;while(x!=null&&PE[x]&&!s2[x]){s2[x]=1;c.push(x);x=PE[x].j;}return c;}
   v.grp.forEach(function(g){var P=A[g[0]];if(!P)return;var miss=g[1].filter(function(c){return !A[c];});if(!miss.length)return;
-    var tot=miss.length*BW+(miss.length-1)*GX,x=P[0]+BW/2-tot/2,y=P[1]+BH+GY;
+    var tot=miss.length*BW+(miss.length-1)*GX,x=P[0]+BW/2-tot/2,y=P[1]+BH+GY,RS=null;
+    if(miss.length===g[1].length&&miss.every(function(c){return HD[c];})){
+      /* Se reabre una rama que ya habías acomodado: sus puestos vuelven a donde los dejaste (relativo a su jefe). */
+      RS={};miss.forEach(function(c){RS[c]=[Math.round(P[0]+HD[c][0]),Math.round(P[1]+HD[c][1])];});
+      var rx=miss.map(function(c){return RS[c][0];}),ry=miss.map(function(c){return RS[c][1];});
+      x=Math.min.apply(null,rx);tot=Math.max.apply(null,rx)+BW-x;y=Math.min.apply(null,ry);
+    }
     if(miss.length===g[1].length){
       /* Rama nueva: sus hijos van juntos y centrados bajo su jefe; si estorban a otras ramas, éstas se recorren a los lados (con todo su equipo) para que nunca se mezclen. */
       var ex={};ex[g[0]]=1;cadena(g[0]).forEach(function(a){ex[a]=1;});miss.forEach(function(c){ex[c]=1;});
@@ -541,7 +550,8 @@ function pcalcula(id){
       Object.keys(A).forEach(function(k){if(ex[k])return;var q=A[k];if(Math.abs(q[1]-y)>=BH+8)return;if(LD[k])dR=Math.max(dR,R+GX-q[0]);else dL=Math.max(dL,q[0]+BW+GX-L);});
       /* Se anota cuánto se movió cada puesto (B.pv.sh) para devolverlo a su lugar al contraer esta rama. */
       if(dR>0||dL>0){var rc={},nz=false;Object.keys(A).forEach(function(k){if(ex[k])return;var q=A[k],o0=q[0];if(LD[k])q[0]=Math.round(q[0]+dR);else q[0]=Math.round(q[0]-dL);if(q[0]!==o0){rc[k]=q[0]-o0;nz=true;}});if(nz){var SH=Pv.sh[id]||(Pv.sh[id]={});SH[g[0]]=rc;}}
-      miss.forEach(function(c){A[c]=[Math.round(x),Math.round(y)];x+=BW+GX;});
+      if(RS)miss.forEach(function(c){A[c]=RS[c];delete HD[c];});
+      else miss.forEach(function(c){A[c]=[Math.round(x),Math.round(y)];x+=BW+GX;});
     }else{
       miss.forEach(function(c){x=libre(x,y,occ());A[c]=[Math.round(x),Math.round(y)];x+=BW+GX;});
     }
@@ -603,7 +613,7 @@ function pcompacta(id){
   var P2={};Object.keys(A).forEach(function(k){if(!D[k])P2[k]=[A[k][0]-(tot[k]||0),A[k][1]];});
   var ks=Object.keys(P2),ok=true;
   for(var i=0;i<ks.length&&ok;i++)for(var j=i+1;j<ks.length;j++){
-    if(!tot[ks[i]]&&!tot[ks[j]])continue;var a=P2[ks[i]],b=P2[ks[j]];
+    if((tot[ks[i]]||0)===(tot[ks[j]]||0))continue;var a=P2[ks[i]],b=P2[ks[j]];
     if(Math.abs(a[1]-b[1])<BH+8&&Math.abs(a[0]-b[0])<BW+16){ok=false;break;}
   }
   if(!ok)return;
@@ -738,7 +748,7 @@ ps.addEventListener('wheel',function(e){e.preventDefault();var r=ps.getBoundingC
 $('pMas').onclick=function(){pzoom(1.25);};$('pMenos').onclick=function(){pzoom(.8);};$('pFit').onclick=pajustar;
 $('vpUndo').onclick=deshacer;
 $('vpReset').onclick=function(){
-  empuja();delete pvd().abs[ACT];delete pvd().ln[ACT];delete pvd().pos[ACT];delete pvd().sh[ACT];PLS=null;pintaPersona(ACT,true);pajustar();cambia();aviso('Orden automático aplicado.');
+  empuja();delete pvd().abs[ACT];delete pvd().ln[ACT];delete pvd().pos[ACT];delete pvd().sh[ACT];delete pvd().hid[ACT];PLS=null;pintaPersona(ACT,true);pajustar();cambia();aviso('Orden automático aplicado.');
 };
 function mostrarVista(v){
   if(v!=='p'&&PEDIT)pcommit();
