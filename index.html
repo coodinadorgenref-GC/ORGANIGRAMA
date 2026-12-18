@@ -83,6 +83,24 @@
   #acc[hidden]{display:none}
   #toast{position:fixed;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:10060;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:13px;box-shadow:0 8px 28px rgba(0,0,0,.35);max-width:92vw}
   #toast[hidden]{display:none}
+
+  #stage[hidden]{display:none}
+  #vp{flex:1;display:flex;flex-direction:column;min-height:0}#vp[hidden]{display:none}
+  .vpb{display:flex;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--surface);overflow-x:auto}
+  .vpb .tt2{font-size:13px;color:var(--text-dim);white-space:nowrap;flex:1;overflow:hidden;text-overflow:ellipsis}
+  .app.pv .tab{display:none}
+  .lienzo{flex:1;overflow:auto;padding:16px 12px 40px;-webkit-overflow-scrolling:touch}
+  .col{max-width:560px;margin:0 auto}
+  .nodo{position:relative;background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--nv,#888);border-radius:var(--radius);padding:10px 12px;cursor:pointer;text-align:left;width:100%;color:var(--text);font:inherit;display:block}
+  .nodo .pu{font-size:12px;color:var(--text-dim)}.nodo .nm{font-weight:700;font-size:14px;margin:2px 0}.nodo .meta{font-size:11px;color:var(--text-dim)}
+  .nodo.yo{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent);cursor:default}
+  .enlace{width:2px;height:16px;background:var(--line);margin:0 auto}
+  .tit{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-dim);margin:14px 2px 8px}
+  .arbol,.arbol ul{list-style:none;margin:0;padding:0}.arbol ul{margin-left:14px;padding-left:10px;border-left:2px solid var(--line)}.arbol li{margin:8px 0}
+  .arbol summary{list-style:none;display:flex;gap:6px;align-items:stretch}.arbol summary::-webkit-details-marker{display:none}
+  .arbol .tg{flex:0 0 34px;display:flex;align-items:center;justify-content:center;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;font-size:12px;font-weight:700;color:var(--text-dim)}.arbol .tg.v{visibility:hidden}
+  .arbol summary .nodo{flex:1}
+  .res{margin-top:8px;display:grid;gap:6px;max-height:260px;overflow:auto}
 </style>
 </head>
 <body>
@@ -110,13 +128,14 @@
 <div class="app" id="app" hidden>
   <div class="bar">
     <span class="tt">Organigrama</span>
-    <input id="q" type="search" placeholder="Buscar persona o puesto" autocomplete="off">
-    <select class="btn" id="selAdd"><option value="">+ Añadir</option><option value="area">Área</option><option value="puesto">Puesto</option><option value="nuevo">Puesto nuevo</option><option value="texto">Texto</option></select>
-    <button class="btn" id="bConn">Conectar</button>
-    <button class="btn" id="bUndo">Deshacer</button>
-    <button class="btn" id="bMenos">−</button><button class="btn" id="bMas">+</button>
-    <button class="btn" id="bFit">Ajustar</button>
-    <button class="btn" id="bReset">Restablecer</button>
+    <button class="btn p" id="bVista">Desde un puesto</button>
+    <input class="tab" id="q" type="search" placeholder="Buscar persona o puesto" autocomplete="off">
+    <select class="btn tab" id="selAdd"><option value="">+ Añadir</option><option value="area">Área</option><option value="puesto">Puesto</option><option value="nuevo">Puesto nuevo</option><option value="texto">Texto</option></select>
+    <button class="btn tab" id="bConn">Conectar</button>
+    <button class="btn tab" id="bUndo">Deshacer</button>
+    <button class="btn tab" id="bMenos">−</button><button class="btn tab" id="bMas">+</button>
+    <button class="btn tab" id="bFit">Ajustar</button>
+    <button class="btn tab" id="bReset">Restablecer</button>
     <button class="btn" id="bSalir">Salir</button>
     <span id="estado"></span>
   </div>
@@ -124,6 +143,10 @@
     <div id="world">
       <svg id="ar"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M1 1.2 L9 5 L1 8.8" fill="none" stroke="#111" stroke-width="1.6"/></marker></defs><g id="ag"></g></svg>
     </div>
+  </div>
+  <div id="vp" hidden>
+    <div class="vpb"><span class="tt2" id="vpT"></span><button class="btn" id="vpTab">Ver en el tablero</button><button class="btn" id="vpYo" hidden>Mi puesto</button><button class="btn p" id="vpBus">Cambiar puesto</button></div>
+    <div class="lienzo"><div class="col" id="col"></div></div>
   </div>
 </div>
 <div id="acc" hidden></div>
@@ -140,6 +163,7 @@
     <div class="fila" style="margin-top:14px"><button class="btn" id="eNo">Cancelar</button><button class="btn p" id="eSi">Guardar</button></div>
   </div>
 </div>
+<div class="cs-overlay vel" id="selector" hidden><div class="cs-card g"><div style="font-weight:700;font-size:15px">¿Desde qué puesto quieres ver el organigrama?</div><div class="cs-texto">Escribe un ID/SKU o un nombre.</div><input class="campo" id="sq" placeholder="ID/SKU o nombre" autocomplete="off" inputmode="search"><div class="res" id="sres"></div><button class="btn" id="sCerrar" style="margin-top:10px">Cancelar</button></div></div>
 <div class="cs-overlay vel" id="dlgC" hidden><div class="cs-card"><div style="font-weight:700" id="cT"></div><div class="cs-texto" id="cM" style="white-space:pre-line"></div><div class="fila" style="margin-top:14px" id="cB"></div></div></div>
 
 <div class="cs-overlay" id="login" hidden>
@@ -238,7 +262,7 @@ function barra(){
   var a=$('acc');a.innerHTML='';
   function b(t,f,c){var e=document.createElement('button');e.className='btn'+(c?' '+c:'');e.textContent=t;e.onclick=f;a.appendChild(e);}
   if(CONN){a.hidden=false;b(CONN.desde?'Toca el puesto destino…':'Toca el puesto de origen…',function(){});b('Cancelar',cancelaConn);return;}
-  if(SEL){b('Editar',function(){editar(SEL);});b('Conectar desde aquí',function(){CONN={desde:SEL};stage.classList.add('cn');barra();});b('Duplicar',duplica);b('Eliminar',elimina,'d');a.hidden=false;}
+  if(SEL){b('Editar',function(){editar(SEL);});b('Conectar desde aquí',function(){CONN={desde:SEL};stage.classList.add('cn');barra();});b('Duplicar',duplica);b('Eliminar',elimina,'d');var nn=N(SEL);if(nn&&nn.i&&PE[nn.i])b('Ver desde este puesto',function(){verDesde(nn.i);});a.hidden=false;}
   else if(SELE>-1){b('Cambiar tipo de flecha',function(){empuja();var e=B.aristas[SELE];e.m=e.m==='l'?'v':'l';pintaAristas();cambia();});b('Eliminar flecha',function(){empuja();B.aristas.splice(SELE,1);SELE=-1;pintaAristas();barra();cambia();},'d');a.hidden=false;}
   else a.hidden=true;
 }
@@ -288,7 +312,7 @@ stage.addEventListener('dblclick',function(e){var nd=e.target.closest&&e.target.
 stage.addEventListener('wheel',function(e){e.preventDefault();var r=stage.getBoundingClientRect();zoomEn(Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top);},{passive:false});
 document.addEventListener('keydown',function(e){
   var t=(e.target.tagName||'');if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT')return;
-  if(!$('dlgEd').hidden||!$('dlgC').hidden||$('app').hidden)return;
+  if(!$('dlgEd').hidden||!$('dlgC').hidden||$('app').hidden||VISTA==='p')return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();deshacer();}
   else if(e.key==='Delete'||e.key==='Backspace'){if(SEL)elimina();else if(SELE>-1){empuja();B.aristas.splice(SELE,1);SELE=-1;pintaAristas();barra();cambia();}}
   else if(e.key==='Escape'){if(CONN)cancelaConn();else selecciona(null);}
@@ -313,6 +337,58 @@ function busca(t,sig){
   if(sig)HI=(HI+1)%HITS.length;else HI=0;centrar(N(HITS[HI]));
 }
 
+
+/* ───────── Vista desde un puesto (jerarquía del Excel) ───────── */
+var PE={},HJ={},NIV={},YO=null,ACT=null,VISTA='t',NOFIT=false;
+function iniciaPersonas(d){PE={};HJ={};NIV={};if(!d||!d.p)return;NIV=d.c||{};d.p.forEach(function(r){PE[String(r[0])]={id:String(r[0]),n:r[1],pu:r[2],su:r[3],nv:r[4],j:r[5]==null?null:String(r[5])};HJ[String(r[0])]=[];});Object.keys(PE).forEach(function(k){var j=PE[k].j;if(j!=null&&HJ[j])HJ[j].push(k);});Object.keys(HJ).forEach(function(k){HJ[k].sort(function(a,b){return PE[a].nv-PE[b].nv||PE[a].n.localeCompare(PE[b].n);});});}
+function kPe(v){v=v==null?null:String(v);return v&&PE[v]?v:null;}
+function tc(s){return s.toLowerCase().replace(/(^|[\s.-])([a-záéíóúñü])/g,function(m,a,b){return a+b.toUpperCase();}).replace(/\s(De|Del|La|Las|Los|Y)\s/g,function(m){return m.toLowerCase();});}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function idTxt(p){return /^n/.test(p.id)?'Sin ID':'ID/SKU '+p.id;}
+function tarjeta(p,yo){return '<button class="nodo'+(yo?' yo':'')+'" style="--nv:#'+(NIV[p.nv]||'888')+'" data-id="'+esc(p.id)+'"><div class="pu">'+esc(p.pu)+'</div><div class="nm">'+esc(tc(p.n))+'</div><div class="meta">'+idTxt(p)+' · '+esc(p.su||'')+'</div></button>';}
+function arbolPe(id){var p=PE[id],hs=HJ[id];
+  if(!hs.length)return '<li><div style="display:flex;gap:6px"><span class="tg v"></span><div style="flex:1">'+tarjeta(p)+'</div></div></li>';
+  return '<li><details><summary><span class="tg">'+hs.length+'</span>'+tarjeta(p)+'</summary><ul>'+hs.map(arbolPe).join('')+'</ul></details></li>';}
+function pintaPersona(id){
+  id=kPe(id);if(!id)return;ACT=id;var p=PE[id],arr=[],x=p.j;
+  while(x!=null&&PE[x]){arr.unshift(x);x=PE[x].j;}
+  var h='';
+  if(arr.length){h+='<div class="tit">Jefes hasta Dirección</div>';arr.forEach(function(a){h+=tarjeta(PE[a])+'<div class="enlace"></div>';});}
+  h+=tarjeta(p,true);var n=HJ[id].length;
+  h+='<div class="tit">'+(n?('Equipo directo ('+n+')'):'Sin personal a cargo')+'</div>';
+  if(n)h+='<ul class="arbol">'+HJ[id].map(arbolPe).join('')+'</ul>';
+  $('col').innerHTML=h;$('vpT').textContent=p.pu+' · '+tc(p.n);$('vpYo').hidden=(YO==null||YO===id);
+  document.querySelector('#vp .lienzo').scrollTop=0;
+  try{history.replaceState(null,'','?id='+encodeURIComponent(id));}catch(e){}
+}
+function mostrarVista(v){
+  VISTA=v;$('app').classList.toggle('pv',v==='p');$('stage').hidden=v==='p';$('vp').hidden=v!=='p';
+  $('bVista').textContent=v==='p'?'Ver tablero':'Desde un puesto';$('bVista').classList.toggle('p',v!=='p');
+  if(v==='p'){$('acc').hidden=true;}else{try{history.replaceState(null,'',location.pathname);}catch(e){}if(NOFIT){NOFIT=false;ajustar();}else vista();barra();}
+}
+function verDesde(id){if(!kPe(id)){aviso('Esa persona no está en la lista de colaboradores.');return;}mostrarVista('p');pintaPersona(id);}
+function abrirSel(){$('selector').hidden=false;$('sq').value='';listaSel('');setTimeout(function(){$('sq').focus();},50);}
+function listaSel(t){t=norm(t).trim();if(!t){$('sres').innerHTML='';return;}
+  var r=Object.keys(PE).map(function(k){return PE[k];}).filter(function(p){return p.id.toLowerCase()===t||norm(p.n).indexOf(t)>-1||(!/^n/.test(p.id)&&p.id.indexOf(t)===0);}).slice(0,8);
+  $('sres').innerHTML=r.length?r.map(function(p){return tarjeta(p);}).join(''):'<div class="cs-texto">Sin resultados.</div>';}
+$('sq').addEventListener('input',function(e){listaSel(e.target.value);});
+$('sCerrar').onclick=function(){$('selector').hidden=true;};
+$('sres').addEventListener('click',function(e){var b=e.target.closest('.nodo');if(!b)return;YO=b.dataset.id;try{localStorage.setItem('gc_org_yo',YO);}catch(_){}$('selector').hidden=true;verDesde(YO);});
+$('col').addEventListener('click',function(e){var b=e.target.closest('.nodo');if(!b||b.classList.contains('yo'))return;e.preventDefault();pintaPersona(b.dataset.id);});
+$('vpYo').onclick=function(){pintaPersona(YO);};
+$('vpBus').onclick=abrirSel;
+$('vpTab').onclick=function(){var id=ACT;var n=B.nodos.filter(function(x){return String(x.i)===id;})[0];mostrarVista('t');if(n){selecciona(n.id);centrar(n);}else aviso('Esta persona no aparece en el tablero.');};
+$('bVista').onclick=function(){
+  if(VISTA==='p'){mostrarVista('t');return;}
+  if(!Object.keys(PE).length){aviso('Falta desplegar la última versión del servidor (dep).');return;}
+  if(ACT||YO)verDesde(ACT||YO);else abrirSel();
+};
+function vistaInicial(){
+  var u=null,g=null;try{u=new URLSearchParams(location.search).get('id');g=localStorage.getItem('gc_org_yo');}catch(e){}
+  YO=kPe(g);if(kPe(u)){YO=kPe(u);try{localStorage.setItem('gc_org_yo',YO);}catch(e){}$('app').hidden=false;NOFIT=true;verDesde(YO);return;}
+  mostrarVista('t');
+}
+
 function cargar(){
   mostrarCarga();
   post({action:'obtenerOrganigrama',correo:SES.correo,token:SES.token}).then(function(d){
@@ -320,7 +396,7 @@ function cargar(){
     if(!d.success){if(/autorizado/i.test(d.message||'')){cerrarServidor();mostrarLogin('Esta cuenta no tiene acceso al organigrama.');return;}throw new Error(d.message);}
     if(!d.tablero)throw new Error('El servidor no devolvió el tablero. Falta desplegar la última versión (dep).');
     B=d.tablero;UNDO=[];PEND=false;SEL=null;SELE=-1;
-    $('app').hidden=false;render();ajustar();ocultarCarga();est(d.guardado?'Guardado ✓':'Versión inicial');
+    iniciaPersonas(d.personas);$('app').hidden=false;render();ajustar();vistaInicial();ocultarCarga();est(d.guardado?'Guardado ✓':'Versión inicial');
   }).catch(function(e){mostrarErrorCarga((e&&e.message)||'No se pudieron cargar los datos. Revisa tu conexión e inténtalo de nuevo.');});
 }
 $('fLogin').addEventListener('submit',function(ev){ev.preventDefault();
