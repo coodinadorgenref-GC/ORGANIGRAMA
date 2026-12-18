@@ -495,7 +495,7 @@ function aplicaTexto(id,c){
 }
 function tarjeta(p,yo){var d=dp(p.id);return '<button class="nodo'+(yo?' yo':'')+'" style="--nv:#'+(NIV[p.nv]||'888')+'" data-id="'+esc(p.id)+'"><div class="pu">'+esc(d.pu)+'</div><div class="nm">'+esc(d.nm)+'</div><div class="meta">'+idTxt(p)+' · '+esc(d.su)+'</div></button>';}
 
-var PSEP=false,PV={x:0,y:0,k:1},EXP={},BW=250,BH=68,GX=26,GY=46,PL=null,PEL={},PSEL=null,PEDIT=null,TAP=null,PP=new Map(),PGs=null,NOFITP=false;
+var PSEP=false,PABRE=null,PV={x:0,y:0,k:1},EXP={},BW=250,BH=68,GX=26,GY=46,PL=null,PEL={},PSEL=null,PEDIT=null,TAP=null,PP=new Map(),PGs=null,NOFITP=false;
 function pvista(){$('pworld').style.transform='translate('+PV.x+'px,'+PV.y+'px) scale('+PV.k+')';}
 function sub(id){var hs=HJ[id]||[];if(!(EXP[id]&&hs.length))return BW;var s=GX*(hs.length-1);hs.forEach(function(x){s+=sub(x);});return Math.max(BW,s);}
 function coloca(id,left,y,out,lines){
@@ -520,45 +520,75 @@ function pvis(id){
   return{anc:anc,dn:dn,grp:grp};
 }
 function libre(x,y,occ){var ok;do{ok=true;for(var k in occ){var q=occ[k];if(Math.abs(q[1]-y)<BH+8&&Math.abs(q[0]-x)<BW+16){ok=false;x=q[0]+BW+GX;break;}}}while(!ok);return x;}
-/* Pasada final: separa cualquier puesto visible que quede encimado con otro (cualquier fila o altura), moviendo al puesto junto con todo su equipo visible. Se aplica también a lo ya guardado. */
+/* Pasada final: separa cualquier puesto visible que quede encimado con otro (cualquier fila o altura) y que las líneas del organigrama no atraviesen tarjetas. Mueve ramas completas. Se aplica también a lo ya guardado. Devuelve los desplazamientos horizontales hechos (para poder regresarlos al contraer). */
 function pseparar(A,vv,v,id){
-  var vis={},fijo={},ch={},cambio=false;
+  var vis={},fijo={},ch={},mov={},cambio=false;
   vv.forEach(function(k){if(A[k])vis[k]=1;});
   v.anc.forEach(function(a){fijo[a]=1;});fijo[id]=1;
   Object.keys(vis).forEach(function(k){var j=PE[k]&&PE[k].j;if(j!=null&&vis[j])(ch[j]||(ch[j]=[])).push(k);});
   function rama(k){var o=[],st=[k],sn={};while(st.length){var x=st.pop();if(sn[x])continue;sn[x]=1;o.push(x);(ch[x]||[]).forEach(function(c){st.push(c);});}return o;}
   var ks=Object.keys(vis);
   function ruta(k){var r=[k],x=k;while(PE[x]&&PE[x].j!=null&&vis[PE[x].j]&&r.length<500){x=PE[x].j;r.push(x);}return r;}
+  function mueve(l,dx,dy){l.forEach(function(k){A[k][0]+=dx;A[k][1]+=dy;if(dx)mov[k]=(mov[k]||0)+dx;});cambio=true;}
   var t0=Date.now();
-  for(var it=0;it<200000;it++){if((it&255)===255&&Date.now()-t0>400)break;
-    var L=null,R=null;
-    for(var i=0;i<ks.length&&!L;i++)for(var j=i+1;j<ks.length;j++){
-      var a=A[ks[i]],b=A[ks[j]];
-      if(Math.abs(a[1]-b[1])<BH+8&&Math.abs(a[0]-b[0])<BW+16){
-        if(a[0]<b[0]||(a[0]===b[0]&&ks[i]<ks[j])){L=ks[i];R=ks[j];}else{L=ks[j];R=ks[i];}break;}
+  function tarjetas(){
+    for(var it=0;it<200000;it++){if((it&255)===255&&Date.now()-t0>600)return;
+      var L=null,R=null;
+      for(var i=0;i<ks.length&&!L;i++)for(var j=i+1;j<ks.length;j++){
+        var a=A[ks[i]],b=A[ks[j]];
+        if(Math.abs(a[1]-b[1])<BH+8&&Math.abs(a[0]-b[0])<BW+16){
+          if(a[0]<b[0]||(a[0]===b[0]&&ks[i]<ks[j])){L=ks[i];R=ks[j];}else{L=ks[j];R=ks[i];}break;}
+      }
+      if(!L)return;
+      var rr=rama(R),rl=rama(L),d,rel=rl.indexOf(R)>=0?[L,R]:rr.indexOf(L)>=0?[R,L]:null;
+      if(rel){
+        /* Jefe y subordinado encimados: el subordinado (con su equipo) baja a su nivel normal bajo el jefe. */
+        var rm=rama(rel[1]);if(rm.some(function(k){return fijo[k];}))return;
+        d=Math.round(A[rel[0]][1]+BH+GY-A[rel[1]][1]);if(!d)d=BH+GY;
+        mueve(rm,0,d);
+      }else{
+        /* Se mueve la RAMA completa (hija del jefe común más cercano) que está más a la derecha: el orden entre ramas hermanas nunca se invierte y el acomodo siempre termina. */
+        var pL=ruta(L),pR=ruta(R),sR={},ix=-1,iy=-1;pR.forEach(function(k,n){sR[k]=n;});
+        for(var n=0;n<pL.length;n++)if(sR[pL[n]]!=null){ix=n;iy=sR[pL[n]];break;}
+        var bL=ix>0?pL[ix-1]:L,bR=iy>0?pR[iy-1]:R;
+        var lL=rama(bL),lR=rama(bR),fL=lL.some(function(k){return fijo[k];}),fR=lR.some(function(k){return fijo[k];});
+        if(fL&&fR)return;
+        var izq=A[bL][0]<A[bR][0]||(A[bL][0]===A[bR][0]&&bL<bR),X=izq?lL:lR,Y=izq?lR:lL,n1=izq?L:R,n2=izq?R:L,fY=izq?fR:fL;
+        if(!fY){d=Math.round(A[n1][0]+BW+GX-A[n2][0]);mueve(Y,d,0);}
+        else{d=Math.round(A[n2][0]-BW-GX-A[n1][0]);mueve(X,d,0);}
+      }
     }
-    if(!L)break;
-    var rr=rama(R),rl=rama(L),d,rel=rl.indexOf(R)>=0?[L,R]:rr.indexOf(L)>=0?[R,L]:null;
-    if(rel){
-      /* Jefe y subordinado encimados: el subordinado (con su equipo) baja a su nivel normal bajo el jefe. */
-      var rm=rama(rel[1]);if(rm.some(function(k){return fijo[k];}))break;
-      d=Math.round(A[rel[0]][1]+BH+GY-A[rel[1]][1]);if(!d)d=BH+GY;
-      rm.forEach(function(k){A[k][1]+=d;});
-    }else{
-      /* Se mueve la RAMA completa (hija del jefe común más cercano) que está más a la derecha, así el orden entre ramas hermanas nunca se invierte y el acomodo siempre termina. */
-      var pL=ruta(L),pR=ruta(R),sR={},ix=-1,iy=-1;pR.forEach(function(k,n){sR[k]=n;});
-      for(var n=0;n<pL.length;n++)if(sR[pL[n]]!=null){ix=n;iy=sR[pL[n]];break;}
-      var bL=ix>0?pL[ix-1]:L,bR=iy>0?pR[iy-1]:R;
-      var lL=rama(bL),lR=rama(bR),fL=lL.some(function(k){return fijo[k];}),fR=lR.some(function(k){return fijo[k];});
-      if(fL&&fR)break;
-      /* X = rama que queda a la izquierda (n1 es su puesto en el empalme), Y = la de la derecha (n2). */
-      var izq=A[bL][0]<A[bR][0]||(A[bL][0]===A[bR][0]&&bL<bR),X=izq?lL:lR,Y=izq?lR:lL,n1=izq?L:R,n2=izq?R:L,fX=izq?fL:fR,fY=izq?fR:fL;
-      if(!fY){d=Math.round(A[n1][0]+BW+GX-A[n2][0]);Y.forEach(function(k){A[k][0]+=d;});}
-      else{d=Math.round(A[n2][0]-BW-GX-A[n1][0]);X.forEach(function(k){A[k][0]+=d;});}
-    }
-    cambio=true;
   }
-  return cambio;
+  /* Líneas: se calculan igual que al dibujarlas (jefe→puesto) y ninguna debe pasar por encima de otra tarjeta. */
+  var Ln=(B.pv&&B.pv.ln&&B.pv.ln[id])||{},ed=[];
+  v.anc.forEach(function(a,i){ed.push([a,i+1<v.anc.length?v.anc[i+1]:id]);});v.dn.forEach(function(d){ed.push([d[0],d[1]]);});
+  function lineas(){
+    var hecho=false;
+    for(var e=0;e<ed.length;e++){
+      var p=ed[e][0],c=ed[e][1];if(!A[p]||!A[c])continue;
+      var o=Ln[p+'>'+c]||{},x1=A[p][0]+BW/2+(o.o||0),y1=A[p][1]+BH,x2=A[c][0]+BW/2,y2=A[c][1],m=o.my!=null?o.my:(y1+y2)/2;
+      var sg=[[x1,x1,Math.min(y1,m),Math.max(y1,m)],[x2,x2,Math.min(m,y2),Math.max(m,y2)],[Math.min(x1,x2),Math.max(x1,x2),m,m]];
+      for(var q=0;q<ks.length;q++){
+        var k=ks[q];if(k===p||k===c)continue;var N=A[k],r=rama(k);
+        if(r.indexOf(p)>=0||r.indexOf(c)>=0||r.some(function(z){return fijo[z];}))continue;
+        for(var w=0;w<3;w++){var g=sg[w];
+          if(g[2]===g[3]){ /* horizontal: la rama baja hasta quedar debajo de la línea */
+            if(m>N[1]-4&&m<N[1]+BH+4&&N[0]<g[1]&&N[0]+BW>g[0]){mueve(r,0,Math.round(m+14-N[1]));hecho=true;break;}
+          }else{ /* vertical: la rama se recorre hacia el lado donde ya estaba su centro */
+            if(g[0]>N[0]-6&&g[0]<N[0]+BW+6&&N[1]<g[3]&&N[1]+BH>g[2]){
+              mueve(r,Math.round((N[0]+BW/2>=g[0])?g[0]+14-N[0]:g[0]-14-BW-N[0]),0);hecho=true;break;}
+          }
+        }
+        if(hecho)break;
+      }
+      if(hecho)break;
+    }
+    return hecho;
+  }
+  tarjetas();
+  for(var rd=0;rd<80&&Date.now()-t0<600;rd++){if(!lineas())break;tarjetas();}
+  tarjetas();
+  return cambio?mov:null;
 }
 function pcalcula(id){
   var Pv=pvd(),A=Pv.abs[id];
@@ -596,7 +626,8 @@ function pcalcula(id){
       miss.forEach(function(c){x=libre(x,y,occ());A[c]=[Math.round(x),Math.round(y)];x+=BW+GX;});
     }
   });
-  if(pseparar(A,vv,v,id))PSEP=true;
+  var MV=pseparar(A,vv,v,id);
+  if(MV){PSEP=true;if(PABRE&&PE[PABRE]){var SH2=Pv.sh[id]||(Pv.sh[id]={}),R2=SH2[PABRE]||(SH2[PABRE]={});for(var kk in MV)if(MV[kk])R2[kk]=(R2[kk]||0)+MV[kk];}}
   var out=[],lines=[],by={};
   v.anc.forEach(function(a,i){out.push({id:a,x:A[a][0],y:A[a][1],up:true});lines.push([a,i+1<v.anc.length?v.anc[i+1]:id]);});
   out.push({id:id,x:A[id][0],y:A[id][1]});v.dn.forEach(function(d){out.push({id:d[1],x:A[d[1]][0],y:A[d[1]][1]});lines.push([d[0],d[1]]);});
@@ -660,9 +691,26 @@ function pcompacta(id){
   if(!ok)return;
   for(var k in tot)if(A[k]&&!D[k])A[k][0]=P2[k][0];
 }
-function ptoggle(id,fit){if(id===ACT)return;var abre=!EXP[id];if(!abre)pcompacta(id);if(abre)EXP[id]=true;else delete EXP[id];pintaPersona(ACT,true);if(fit){if(abre)pverRama(id);else pajustar();}cambia();}
+function ptoggle(id,fit){
+  if(id===ACT)return;var abre=!EXP[id],o0=PL&&PL.by[id],sx=o0?o0.x*PV.k+PV.x:0,sy=o0?o0.y*PV.k+PV.y:0;
+  if(!abre)pcompacta(id);if(abre)EXP[id]=true;else delete EXP[id];
+  PABRE=id;pintaPersona(ACT,true);PABRE=null;
+  /* La vista se queda en el puesto que abriste o cerraste (no salta a otro lado). */
+  var o1=PL&&PL.by[id];if(o0&&o1&&!NOFITP){PV.x=sx-o1.x*PV.k;PV.y=sy-o1.y*PV.k;pvista();}
+  if(fit)pverRama(id);cambia();
+}
 /* Si la rama recién abierta queda fuera de pantalla, se ajusta el zoom para ver todo en la misma página (sin mover ni ocultar nada). */
-function pverRama(id){var r=$('pstage').getBoundingClientRect(),ok=r.width>0;[id].concat(HJ[id]||[]).forEach(function(k){var o=PL.by[k];if(!o)return;var x=o.x*PV.k+PV.x,y=o.y*PV.k+PV.y;if(x<0||y<0||x+BW*PV.k>r.width||y+BH*PV.k>r.height)ok=false;});if(!ok)pajustar();}
+function pverRama(id){
+  var r=$('pstage').getBoundingClientRect();if(!r.width||!PL)return;
+  var ks=[id];if(EXP[id])ks=ks.concat(HJ[id]||[]);var j0=PE[id]&&PE[id].j;if(j0!=null&&PL.by[j0])ks.push(j0);
+  var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;ks.forEach(function(k){var o=PL.by[k];if(!o)return;x0=Math.min(x0,o.x);y0=Math.min(y0,o.y);x1=Math.max(x1,o.x+BW);y1=Math.max(y1,o.y+BH);});
+  if(x0>x1)return;var M=24,k=PV.k,kf=Math.min((r.width-2*M)/(x1-x0),(r.height-2*M)/(y1-y0));
+  if(kf<k){k=Math.max(.12,kf);PV.k=k;PV.x=r.width/2-((x0+x1)/2)*k;PV.y=r.height/2-((y0+y1)/2)*k;pvista();return;}
+  var a=x0*k+PV.x,b=y0*k+PV.y,c=x1*k+PV.x,d=y1*k+PV.y,dx=0,dy=0;
+  if(a<M)dx=M-a;else if(c>r.width-M)dx=r.width-M-c;
+  if(b<M)dy=M-b;else if(d>r.height-M)dy=r.height-M-d;
+  if(dx||dy){PV.x+=dx;PV.y+=dy;pvista();}
+}
 
 /* Selección y barra de acciones (igual que en el tablero) */
 function pselecciona(id){var o=PSEL;PSEL=id;if(o&&PEL[o])PEL[o].classList.remove('sel');if(id&&PEL[id])PEL[id].classList.add('sel');pbarra();}
