@@ -144,6 +144,7 @@
   #pstage{background-color:#f6f7f9;background-image:radial-gradient(#d3d8df 1.2px,transparent 1.3px);background-size:24px 24px}
   .pn{background:#fff;color:#14232e;border-top-color:#cfd6dc;border-right-color:#cfd6dc;border-bottom-color:#cfd6dc}
   .pn .pu,.pn .meta,.pn .cnt{color:#5b6f7d}
+  #ar .a.tv{stroke:#1d8a7c;stroke-width:2.6}
 </style>
 </head>
 <body>
@@ -182,7 +183,7 @@
     <button class="btn" id="bSalir">Salir</button>
     <span id="estado"></span>
   </div>
-  <div id="rail"><button data-t="sel" class="on" title="Seleccionar (V)">⬉</button><button data-t="mano" title="Mano / mover lienzo (H)">✋</button><button data-t="conn" title="Conector (C)">⤳</button><hr><button data-a="area" title="Añadir área">▭</button><button data-a="puesto" title="Añadir puesto">▢</button><button data-a="nuevo" title="Añadir puesto nuevo">◪</button><button data-a="texto" title="Añadir texto">T</button><hr><button data-t="snap" class="on" title="Imán a la cuadrícula">▦</button><button data-t="org" title="Organizar automáticamente">⇵</button></div>
+  <div id="rail"><button data-t="sel" class="on" title="Seleccionar (V)">⬉</button><button data-t="mano" title="Mano / mover lienzo (H)">✋</button><button data-t="conn" title="Conector (C)">⤳</button><hr><button data-a="area" title="Añadir área">▭</button><button data-a="puesto" title="Añadir puesto">▢</button><button data-a="nuevo" title="Añadir puesto nuevo">◪</button><button data-a="texto" title="Añadir texto">T</button><hr><button data-t="tv" class="on" title="Mostrar/ocultar supervisión transversal (líneas punteadas)">⋯</button><button data-t="snap" class="on" title="Imán a la cuadrícula">▦</button><button data-t="org" title="Organizar automáticamente">⇵</button></div>
   <div id="stage">
     <div id="world">
       <svg id="ar"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M1 1.2 L9 5 L1 8.8" fill="none" stroke="#111" stroke-width="1.6"/></marker></defs><g id="ag"></g></svg>
@@ -246,7 +247,7 @@ function vencida(){borrarSes();SES=null;mostrarLogin('Tu sesión venció. Inicia
 /* ───────── Tablero ───────── */
 var B=null,V={x:0,y:0,k:1},SEL=null,SELE=-1,CONN=null,UNDO=[],PEND=false,GUARDANDO=false,TMR=null,HITS=[],HI=0,EL={},P=new Map(),G=null,PRIMERA=true;
 var stage=$('stage'),world=$('world'),ag=$('ag');
-var INL=null,TOOL='sel',SNAP=true,MS=[];
+var INL=null,TOOL='sel',SNAP=true,MS=[],VERTV=true;
 function repinta(){B.nodos.forEach(pintaNodo);pintaAristas();}
 function N(id){for(var i=0;i<B.nodos.length;i++)if(B.nodos[i].id===id)return B.nodos[i];return null;}
 function norm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();}
@@ -270,8 +271,9 @@ window.addEventListener('beforeunload',function(e){if(PEND||GUARDANDO){e.prevent
 function pintaNodo(n){
   var e=EL[n.id];if(!e)return;
   if(INL&&INL.id===n.id){e.style.left=n.x+'px';e.style.top=n.y+'px';return;}
+  var cn=n.c,pq=(!cn&&n.k!=='texto')?ligaNodo(n):null;if(pq&&PE[pq]&&NIV[PE[pq].nv])cn='#'+NIV[PE[pq].nv];
   e.className='nd k-'+n.k+(n.id===SEL?' sel':'')+(MS.indexOf(n.id)>-1?' ms':'')+(HITS.indexOf(n.id)>-1?' hit':'');
-  e.style.cssText='left:'+n.x+'px;top:'+n.y+'px;width:'+n.w+'px;height:'+n.h+'px'+(n.fs?';font-size:'+n.fs+'px':'')+(n.c?';--nc:'+n.c:'');
+  e.style.cssText='left:'+n.x+'px;top:'+n.y+'px;width:'+n.w+'px;height:'+n.h+'px'+(n.fs?';font-size:'+n.fs+'px':'')+(cn?';--nc:'+cn:'');
   e.textContent='';
   if(n.t||n.n){var t=document.createElement('div');t.className='tt';t.textContent=n.t||'';if(n.n){var s=document.createElement('span');s.className='x';s.textContent=' ×'+n.n;t.appendChild(s);}e.appendChild(t);}
   (n.l||[]).forEach(function(x){var d=document.createElement('div');d.className='ln';d.textContent=x;e.appendChild(d);});
@@ -295,7 +297,7 @@ function hpos(a,A,C){
 }
 function pintaAristas(){
   var h='';
-  B.aristas.forEach(function(a,i){var d=geo(a);if(!d)return;h+='<path class="a'+(i===SELE?' s':'')+(a.ds?' ds':'')+'" d="'+d+'" marker-end="url(#ah)"/><path class="eh" data-i="'+i+'" d="'+d+'"/>';});
+  B.aristas.forEach(function(a,i){if(a.tv&&!VERTV)return;var d=geo(a);if(!d)return;h+='<path class="a'+(i===SELE?' s':'')+(a.ds?' ds':'')+(a.tv?' tv':'')+'" d="'+d+'" marker-end="url(#ah)"/><path class="eh" data-i="'+i+'" d="'+d+'"/>';});
   if(SELE>-1&&B.aristas[SELE]){var a=B.aristas[SELE],q=hpos(a,N(a.a),N(a.b));if(q)q.forEach(function(p){h+='<circle class="hd" data-k="'+p[0]+'" cx="'+p[1]+'" cy="'+p[2]+'" r="8"/>';});}
   ag.innerHTML=h;
 }
@@ -732,19 +734,39 @@ function vistaInicial(){
 }
 
 /* ───────── Organizar automáticamente + riel de herramientas ───────── */
+/* Relaciones transversales (líneas punteadas) y puestos que faltaban. Se agregan una sola vez (B.tv). */
+function asegura(){
+  if(B.tv)return false;B.tv=1;
+  function nu(o){if(!N(o.id))B.nodos.push(o);}
+  function ar(a,b,o){if(!N(a)||!N(b))return;if(B.aristas.some(function(e){return e.a===a&&e.b===b;}))return;var e={a:a,b:b,m:'v'};for(var k in o)e[k]=o[k];B.aristas.push(e);}
+  var T={tv:1,ds:1};
+  nu({id:'ag_jtm',k:'puesto',x:0,y:0,w:260,h:120,t:'Jefe de talleres y mecánicos',l:['Miguel Anselmo Pérez Yam','Ve todos los talleres y mecánicos'],i:'24199'});
+  nu({id:'ag_gc',k:'puesto',x:0,y:0,w:260,h:130,t:'Gerente de agencia Carabela',l:['Lidia Beatriz Cano Poot','Jefa de garantías: marcas distintas a Suzuki y Bajaj'],i:'19523'});
+  nu({id:'c5',k:'texto',x:1782,y:241,w:560,h:34,t:'',l:['Línea punteada = supervisa o inspecciona sin ser su jefe directo'],fs:18});
+  ar('agen','ag_jtm',{});ar('ag_gam','ag_gc',{});
+  ar('sa_coop','ag_jtm',T);ar('au_ca','ag_jtm',T);ar('ag_jtm','ag_jt',T);ar('ag_jtm','ag_mec',T);
+  ar('sa_coop','ag_gs',T);ar('sa_coop','ag_ar',T);ar('ag_gc','ag_gs',T);
+  ar('au_ca','agen',T);ar('au_ca','ag_jt',T);ar('au_ac','ag_caj',T);ar('au_ac','cc_caja',T);
+  function nt(id,txt){var n=N(id);if(n&&(n.l||[]).indexOf(txt)<0){n.l=(n.l||[]).concat([txt]);n.h+=40;}}
+  nt('sa_coop','Ve operaciones de agencias (no Bajaj) y refacciones de todas');
+  nt('au_ca','Audita todas las unidades de negocio y sus talleres');
+  nt('au_ac','Supervisa arqueos de caja de todas las unidades');
+  return true;
+}
 function organiza(){
   var ch={},ya={},GX=40,GY=70,GP=22,IN=40;
   B.nodos.forEach(function(n){ch[n.id]=[];});var tiene={};
-  B.aristas.forEach(function(a){if(N(a.a)&&N(a.b)&&ch[a.a].indexOf(a.b)<0){ch[a.a].push(a.b);tiene[a.b]=1;}});
+  B.aristas.forEach(function(a){if(!a.tv&&N(a.a)&&N(a.b)&&ch[a.a].indexOf(a.b)<0){ch[a.a].push(a.b);tiene[a.b]=1;}});
   function ed(a,b,m){B.aristas.forEach(function(e){if(e.a===a&&e.b===b){e.m=m;delete e.my;delete e.o;delete e.bx;}});}
   function lay(id,x,y,d){
-    var n=N(id),cs=(ch[id]||[]).filter(function(c){return !ya[c];});ya[id]=1;n.x=x;n.y=y;var r=x+n.w,b=y+n.h;
+    var n=N(id),cs=(ch[id]||[]).filter(function(c){return !ya[c];});ya[id]=1;if(n.sp){n.w=n.sp;delete n.sp;}n.x=x;n.y=y;var r=x+n.w,b=y+n.h;
     if(!cs.length||d>30)return{r:r,b:b};
     cs.forEach(function(c){ya[c]=2;});cs.forEach(function(c){ya[c]=0;});
     if(cs.every(function(c){return N(c).k==='area';})&&n.k==='area'){
       cs.sort(function(a,b){return N(a).x-N(b).x;});var cx=x,yy=y+n.h+GY,mr=r,mb=b;
       cs.forEach(function(c){var o=lay(c,cx,yy,d+1);ed(id,c,'v');cx=o.r+GX;mr=Math.max(mr,o.r);mb=Math.max(mb,o.b);});
       var f=N(cs[0]),l=N(cs[cs.length-1]);n.x=Math.max(x,Math.round((f.x+f.w/2+l.x+l.w/2)/2-n.w/2));
+      if(d>0){n.sp=n.w;n.x=f.x;n.w=Math.max(n.w,mr-f.x);}
       return{r:Math.max(mr,n.x+n.w),b:mb};
     }
     cs.sort(function(a,b){return N(a).y-N(b).y||N(a).x-N(b).x;});
@@ -763,6 +785,7 @@ function setTool(t){TOOL=t;stage.classList.toggle('mano',t==='mano');[].forEach.
 [].forEach.call(document.querySelectorAll('#rail button'),function(bt){bt.onclick=function(){
   var t=this.dataset.t,a=this.dataset.a;
   if(a){var s=$('selAdd');s.value=a;s.onchange();return;}
+  if(t==='tv'){VERTV=!VERTV;this.classList.toggle('on',VERTV);pintaAristas();return;}
   if(t==='snap'){SNAP=!SNAP;this.classList.toggle('on',SNAP);aviso(SNAP?'Imán a la cuadrícula activado.':'Imán desactivado.');return;}
   if(t==='org'){organizaConf();return;}
   if(t==='conn'){$('bConn').onclick();return;}
@@ -775,8 +798,8 @@ function cargar(){
     if(d.sesionInvalida){vencida();return;}
     if(!d.success){if(/autorizado/i.test(d.message||'')){cerrarServidor();mostrarLogin('Esta cuenta no tiene acceso al organigrama.');return;}throw new Error(d.message);}
     if(!d.tablero)throw new Error('El servidor no devolvió el tablero. Falta desplegar la última versión (dep).');
-    B=d.tablero;UNDO=[];PEND=false;SEL=null;SELE=-1;MS=[];if(!d.guardado)organiza();
-    iniciaPersonas(d.personas);$('app').hidden=false;render();ajustar();vistaInicial();ocultarCarga();est(d.guardado?'Guardado ✓':'Versión inicial');
+    B=d.tablero;UNDO=[];PEND=false;SEL=null;SELE=-1;MS=[];var nuevo=false;iniciaPersonas(d.personas);nuevo=asegura();if(!d.guardado||nuevo)organiza();
+    iniciaPersonas(d.personas);$('app').hidden=false;render();ajustar();vistaInicial();ocultarCarga();est(d.guardado&&!nuevo?'Guardado ✓':'Versión inicial');if(nuevo)cambia();
   }).catch(function(e){mostrarErrorCarga((e&&e.message)||'No se pudieron cargar los datos. Revisa tu conexión e inténtalo de nuevo.');});
 }
 $('fLogin').addEventListener('submit',function(ev){ev.preventDefault();
