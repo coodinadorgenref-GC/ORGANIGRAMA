@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
 <title>Organigrama · Grupo Camejo</title>
-<meta name="theme-color" content="#14181C">
+<meta name="theme-color" content="#10202b">
 <script>
 // Mismo tema que Maps: respeta la preferencia guardada (gc_tema_v1) o la del sistema.
 (function(){
@@ -17,26 +17,12 @@
 </script>
 <style>
   :root{
-    --bg:#14181C;
-    --surface:#1E242B;
-    --surface-2:#262D35;
-    --line:#333B44;
-    --text:#EDEFF1;
-    --text-dim:#9AA4AE;
-    --accent:#C4D600;
-    --teal:#4FA8A0;
-    --danger:#D65F5F;
-    --radius:14px;
+    --bg:#10202b; --surface:#183142; --surface-2:#20394b; --line:#3a5568;
+    --text:#e9eef2; --text-dim:#8da1b0; --accent:#f2b134; --teal:#4fb3a5; --danger:#D65F5F; --radius:14px;
   }
   html[data-theme="claro"]{
-    --bg:#F2F4F6;
-    --surface:#FFFFFF;
-    --surface-2:#E9ECEF;
-    --line:#D7DCE1;
-    --text:#1B2126;
-    --text-dim:#63707A;
-    --teal:#2F8F87;
-    --danger:#C0392B;
+    --bg:#f3f6f8; --surface:#ffffff; --surface-2:#e8eef2; --line:#b3c3cf;
+    --text:#14232e; --text-dim:#5b6f7d; --accent:#c47f00; --teal:#1d8a7c; --danger:#C0392B;
   }
   *{box-sizing:border-box;}
   html{-webkit-text-size-adjust:100%; -moz-text-size-adjust:100%; text-size-adjust:100%;}
@@ -104,14 +90,47 @@
   .campo{width:100%;height:46px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--text);font-size:15px;margin-top:10px;display:block}
   .chk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-dim);margin-top:12px}
   .btn.w{width:100%;height:46px;margin-top:14px;font-size:15px}
+
+  #cargaOrganigrama .carga{display:grid;justify-items:center;gap:28px;text-align:center}
+  #cargaOrganigrama svg{width:min(320px,80vw);height:auto;overflow:visible}
+  #cargaOrganigrama .lin{stroke:var(--line);stroke-width:2;fill:none;stroke-dasharray:60;stroke-dashoffset:60;animation:trazo .6s ease-out forwards}
+  #cargaOrganigrama .nod{fill:var(--surface);stroke:var(--line);stroke-width:2;opacity:0;animation:aparece .4s ease-out forwards}
+  #cargaOrganigrama .yo{stroke:var(--accent);stroke-width:3;opacity:1;animation:pulso 1.6s ease-in-out infinite}
+  #cargaOrganigrama .u1,#cargaOrganigrama .d1{animation-delay:.5s}
+  #cargaOrganigrama .u2,#cargaOrganigrama .d2{animation-delay:.9s}
+  #cargaOrganigrama .u3,#cargaOrganigrama .d3{animation-delay:1.3s}
+  #cargaOrganigrama .l1{animation-delay:.3s}#cargaOrganigrama .l2{animation-delay:.7s}#cargaOrganigrama .l3{animation-delay:1.1s}
+  @keyframes trazo{to{stroke-dashoffset:0}}
+  @keyframes aparece{to{opacity:1}}
+  @keyframes pulso{50%{stroke-width:5}}
+  #cargaOrganigrama h1{font-size:1.25rem;font-weight:600;margin:0;letter-spacing:.01em}
+  #cargaOrganigrama p{margin:6px auto 0;color:var(--text-dim);font-size:.95rem;max-width:34ch;line-height:1.45}
+  #cargaOrganigrama p.cs-error{color:var(--danger)}
+  @media (prefers-reduced-motion: reduce){
+    #cargaOrganigrama .lin,#cargaOrganigrama .nod{animation:none;opacity:1;stroke-dashoffset:0}
+    #cargaOrganigrama .yo{animation:none}
+  }
 </style>
 </head>
 <body>
 
 <div class="cs-overlay" id="cargaOrganigrama" role="status" aria-live="polite">
-  <div class="cs-card">
-    <div class="cs-cargando"><div class="cs-spin" aria-hidden="true"></div><span id="cargaTitulo">Cargando organigrama…</span></div>
-    <div class="cs-texto" id="cargaTexto">Ubicando tu puesto, a tus jefes hasta Dirección y a tu equipo.</div>
+  <div class="carga">
+    <svg viewBox="0 0 200 200" aria-hidden="true">
+    <path class="lin l3" d="M100 20 V50"/>
+    <path class="lin l2" d="M100 50 V80"/>
+    <path class="lin l1" d="M100 110 V135 M100 135 H50 V150 M100 135 H150 V150"/>
+    <rect class="nod u3" x="85" y="4"  width="30" height="16" rx="4"/>
+    <rect class="nod u2" x="85" y="34" width="30" height="16" rx="4"/>
+    <rect class="nod yo"  x="80" y="80" width="40" height="30" rx="5"/>
+    <rect class="nod d1" x="35"  y="150" width="30" height="16" rx="4"/>
+    <rect class="nod d2" x="85"  y="150" width="30" height="16" rx="4"/>
+    <rect class="nod d3" x="135" y="150" width="30" height="16" rx="4"/>
+  </svg>
+    <div>
+      <h1 id="cargaTitulo">Cargando organigrama</h1>
+      <p id="cargaTexto">Ubicando tu puesto, a tus jefes hasta Dirección y a tu equipo.</p>
+    </div>
   </div>
 </div>
 
@@ -151,7 +170,7 @@ function ocultarCarga(){ var el = document.getElementById('cargaOrganigrama'); i
 function mostrarErrorCarga(msg){
   document.getElementById('cargaTitulo').textContent = 'No se pudo cargar';
   var t = document.getElementById('cargaTexto'); t.textContent = msg || 'Revisa tu conexión e inténtalo de nuevo.'; t.classList.add('cs-error');
-  var s = document.querySelector('#cargaOrganigrama .cs-spin'); if(s) s.style.display = 'none';
+  var s = document.querySelector('#cargaOrganigrama svg'); if(s) s.style.display = 'none';
 }
 </script>
 <script>
@@ -211,7 +230,7 @@ function post(o){return fetch(API,{method:'POST',headers:{'Content-Type':'text/p
 function leerSes(){try{return JSON.parse(sessionStorage.getItem(CLAVE)||localStorage.getItem(CLAVE)||'null');}catch(e){return null;}}
 function guardarSes(s,rec){try{sessionStorage.setItem(CLAVE,JSON.stringify(s));if(rec)localStorage.setItem(CLAVE,JSON.stringify(s));}catch(e){}}
 function borrarSes(){try{sessionStorage.removeItem(CLAVE);localStorage.removeItem(CLAVE);}catch(e){}}
-function mostrarCarga(){var o=document.getElementById('cargaOrganigrama');o.hidden=false;document.getElementById('cargaTitulo').textContent='Cargando organigrama…';var t=document.getElementById('cargaTexto');t.textContent='Ubicando tu puesto, a tus jefes hasta Dirección y a tu equipo.';t.classList.remove('cs-error');var s=o.querySelector('.cs-spin');if(s)s.style.display='';}
+function mostrarCarga(){var o=document.getElementById('cargaOrganigrama');o.hidden=false;document.getElementById('cargaTitulo').textContent='Cargando organigrama';var t=document.getElementById('cargaTexto');t.textContent='Ubicando tu puesto, a tus jefes hasta Dirección y a tu equipo.';t.classList.remove('cs-error');var s=o.querySelector('svg');if(s)s.style.display='';}
 function mostrarLogin(msg){ocultarCarga();document.getElementById('app').hidden=true;document.getElementById('selector').hidden=true;
   var a=document.getElementById('lgAviso');a.textContent=msg||'Inicia sesión para continuar.';a.classList.toggle('cs-error',!!msg);
   document.getElementById('lgBtn').disabled=false;document.getElementById('login').hidden=false;
