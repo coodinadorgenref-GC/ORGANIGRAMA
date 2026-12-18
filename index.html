@@ -495,7 +495,7 @@ function aplicaTexto(id,c){
 }
 function tarjeta(p,yo){var d=dp(p.id);return '<button class="nodo'+(yo?' yo':'')+'" style="--nv:#'+(NIV[p.nv]||'888')+'" data-id="'+esc(p.id)+'"><div class="pu">'+esc(d.pu)+'</div><div class="nm">'+esc(d.nm)+'</div><div class="meta">'+idTxt(p)+' · '+esc(d.su)+'</div></button>';}
 
-var PV={x:0,y:0,k:1},EXP={},BW=250,BH=68,GX=26,GY=46,PL=null,PEL={},PSEL=null,PEDIT=null,TAP=null,PP=new Map(),PGs=null,NOFITP=false;
+var PSEP=false,PV={x:0,y:0,k:1},EXP={},BW=250,BH=68,GX=26,GY=46,PL=null,PEL={},PSEL=null,PEDIT=null,TAP=null,PP=new Map(),PGs=null,NOFITP=false;
 function pvista(){$('pworld').style.transform='translate('+PV.x+'px,'+PV.y+'px) scale('+PV.k+')';}
 function sub(id){var hs=HJ[id]||[];if(!(EXP[id]&&hs.length))return BW;var s=GX*(hs.length-1);hs.forEach(function(x){s+=sub(x);});return Math.max(BW,s);}
 function coloca(id,left,y,out,lines){
@@ -520,6 +520,46 @@ function pvis(id){
   return{anc:anc,dn:dn,grp:grp};
 }
 function libre(x,y,occ){var ok;do{ok=true;for(var k in occ){var q=occ[k];if(Math.abs(q[1]-y)<BH+8&&Math.abs(q[0]-x)<BW+16){ok=false;x=q[0]+BW+GX;break;}}}while(!ok);return x;}
+/* Pasada final: separa cualquier puesto visible que quede encimado con otro (cualquier fila o altura), moviendo al puesto junto con todo su equipo visible. Se aplica también a lo ya guardado. */
+function pseparar(A,vv,v,id){
+  var vis={},fijo={},ch={},cambio=false;
+  vv.forEach(function(k){if(A[k])vis[k]=1;});
+  v.anc.forEach(function(a){fijo[a]=1;});fijo[id]=1;
+  Object.keys(vis).forEach(function(k){var j=PE[k]&&PE[k].j;if(j!=null&&vis[j])(ch[j]||(ch[j]=[])).push(k);});
+  function rama(k){var o=[],st=[k],sn={};while(st.length){var x=st.pop();if(sn[x])continue;sn[x]=1;o.push(x);(ch[x]||[]).forEach(function(c){st.push(c);});}return o;}
+  var ks=Object.keys(vis);
+  function ruta(k){var r=[k],x=k;while(PE[x]&&PE[x].j!=null&&vis[PE[x].j]&&r.length<500){x=PE[x].j;r.push(x);}return r;}
+  var t0=Date.now();
+  for(var it=0;it<200000;it++){if((it&255)===255&&Date.now()-t0>400)break;
+    var L=null,R=null;
+    for(var i=0;i<ks.length&&!L;i++)for(var j=i+1;j<ks.length;j++){
+      var a=A[ks[i]],b=A[ks[j]];
+      if(Math.abs(a[1]-b[1])<BH+8&&Math.abs(a[0]-b[0])<BW+16){
+        if(a[0]<b[0]||(a[0]===b[0]&&ks[i]<ks[j])){L=ks[i];R=ks[j];}else{L=ks[j];R=ks[i];}break;}
+    }
+    if(!L)break;
+    var rr=rama(R),rl=rama(L),d,rel=rl.indexOf(R)>=0?[L,R]:rr.indexOf(L)>=0?[R,L]:null;
+    if(rel){
+      /* Jefe y subordinado encimados: el subordinado (con su equipo) baja a su nivel normal bajo el jefe. */
+      var rm=rama(rel[1]);if(rm.some(function(k){return fijo[k];}))break;
+      d=Math.round(A[rel[0]][1]+BH+GY-A[rel[1]][1]);if(!d)d=BH+GY;
+      rm.forEach(function(k){A[k][1]+=d;});
+    }else{
+      /* Se mueve la RAMA completa (hija del jefe común más cercano) que está más a la derecha, así el orden entre ramas hermanas nunca se invierte y el acomodo siempre termina. */
+      var pL=ruta(L),pR=ruta(R),sR={},ix=-1,iy=-1;pR.forEach(function(k,n){sR[k]=n;});
+      for(var n=0;n<pL.length;n++)if(sR[pL[n]]!=null){ix=n;iy=sR[pL[n]];break;}
+      var bL=ix>0?pL[ix-1]:L,bR=iy>0?pR[iy-1]:R;
+      var lL=rama(bL),lR=rama(bR),fL=lL.some(function(k){return fijo[k];}),fR=lR.some(function(k){return fijo[k];});
+      if(fL&&fR)break;
+      /* X = rama que queda a la izquierda (n1 es su puesto en el empalme), Y = la de la derecha (n2). */
+      var izq=A[bL][0]<A[bR][0]||(A[bL][0]===A[bR][0]&&bL<bR),X=izq?lL:lR,Y=izq?lR:lL,n1=izq?L:R,n2=izq?R:L,fX=izq?fL:fR,fY=izq?fR:fL;
+      if(!fY){d=Math.round(A[n1][0]+BW+GX-A[n2][0]);Y.forEach(function(k){A[k][0]+=d;});}
+      else{d=Math.round(A[n2][0]-BW-GX-A[n1][0]);X.forEach(function(k){A[k][0]+=d;});}
+    }
+    cambio=true;
+  }
+  return cambio;
+}
 function pcalcula(id){
   var Pv=pvd(),A=Pv.abs[id];
   if(!A){pauto(id);A=Pv.abs[id]={};var of=(Pv.pos&&Pv.pos[id])||{};PL.out.forEach(function(o){var d=of[o.id]||[0,0];A[o.id]=[Math.round(o.x+d[0]),Math.round(o.y+d[1])];});}
@@ -556,6 +596,7 @@ function pcalcula(id){
       miss.forEach(function(c){x=libre(x,y,occ());A[c]=[Math.round(x),Math.round(y)];x+=BW+GX;});
     }
   });
+  if(pseparar(A,vv,v,id))PSEP=true;
   var out=[],lines=[],by={};
   v.anc.forEach(function(a,i){out.push({id:a,x:A[a][0],y:A[a][1],up:true});lines.push([a,i+1<v.anc.length?v.anc[i+1]:id]);});
   out.push({id:id,x:A[id][0],y:A[id][1]});v.dn.forEach(function(d){out.push({id:d[1],x:A[d[1]][0],y:A[d[1]][1]});lines.push([d[0],d[1]]);});
@@ -591,7 +632,7 @@ function ptitulo(){var d=dp(ACT);$('vpT').textContent=d.pu+' · '+d.nm;}
 function pintaPersona(id,keep){
   id=kPe(id);if(!id)return;if(PEDIT)pcommit();
   ACT=id;if(!keep){PSEL=null;PLS=null;}var Pe=pvd().exp;EXP=Pe[id]||(Pe[id]={});EXP[id]=true;
-  pcalcula(id);pdibuja();ptitulo();$('vpYo').hidden=(YO==null||YO===id);
+  PSEP=false;pcalcula(id);if(PSEP){PSEP=false;cambia();}pdibuja();ptitulo();$('vpYo').hidden=(YO==null||YO===id);
   if(!keep)pajustar();
   pbarra();
   try{history.replaceState(null,'','?id='+encodeURIComponent(id));}catch(e){}
