@@ -151,7 +151,9 @@
 .v-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;background:var(--surface);border-bottom:1px solid var(--line)}
 .v-bar b{margin-right:auto}.v-bar button,.v-bar input{font:inherit;font-size:13px;padding:7px 10px;border-radius:9px;border:1px solid var(--line);background:var(--surface-2);color:var(--text)}
 #vs{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;flex:1;position:relative;overflow:hidden;touch-action:none;cursor:grab}
-#vw{position:absolute;left:0;top:0;transform-origin:0 0}#vw svg{position:absolute;left:0;top:0;overflow:visible}
+#vw{position:absolute;left:0;top:0;transform-origin:0 0}#vw.suave{transition:transform .35s ease}
+@media (prefers-reduced-motion: reduce){#vw.suave{transition:none}}
+#vw svg{position:absolute;left:0;top:0;overflow:visible}
 #vw path{fill:none;stroke:var(--text-dim);stroke-width:1.6}#vw path.d{stroke-dasharray:7 5}
 .v-n{position:absolute;width:230px;height:82px;text-align:left;font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line);border-left:6px solid;border-radius:11px;padding:6px 9px;overflow:hidden;cursor:pointer}
 .v-n div.pu{white-space:normal;line-height:13px;max-height:26px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
@@ -256,10 +258,20 @@ function pinta(){
     h+='<button class="v-n'+(SEL===o.id?' sel':'')+'" data-id="'+esc(o.id)+'" style="left:'+o.x+'px;top:'+o.y+'px;border-left-color:#'+esc(COL[p.nv]||'888888')+'"><div class="pu">'+esc(p.pu)+'</div><div class="nm">'+esc(p.n)+'</div><div>'+esc((/^n/.test(o.id)?'Sin ID':'ID '+o.id)+' · '+p.su)+'</div>'+(n?'<i>'+(AB[o.id]?'▴ ':'▾ ')+n+'</i>':'')+'</button>';});
   $('vw').innerHTML=h;POS.ancho=a.l+a.r;POS.alto=a.h;
 }
-function ajusta(){var r=$('vs').getBoundingClientRect();V.k=Math.min(1,(r.width-24)/POS.ancho,(r.height-24)/POS.alto);V.x=(r.width-POS.ancho*V.k)/2;V.y=12;vista();}
-function centra(id){var r=$('vs').getBoundingClientRect(),o=POS[id];V.k=Math.max(V.k,.85);V.x=r.width/2-(o.x+W/2)*V.k;V.y=r.height/3-o.y*V.k;vista();}
-function zoom(f,cx,cy){var r=$('vs').getBoundingClientRect();if(cx==null){cx=r.width/2;cy=r.height/2;}var k=Math.min(2.5,Math.max(.08,V.k*f));V.x=cx-(cx-V.x)*k/V.k;V.y=cy-(cy-V.y)*k/V.k;V.k=k;vista();}
-function alterna(id){SEL=id;var o=POS[id],sx=V.x+o.x*V.k,sy=V.y+o.y*V.k;if(H[id])AB[id]=!AB[id];pinta();V.x=sx-POS[id].x*V.k;V.y=sy-POS[id].y*V.k;vista();}
+function ajusta(){$('vw').classList.remove('suave');var r=$('vs').getBoundingClientRect();V.k=Math.min(1,(r.width-24)/POS.ancho,(r.height-24)/POS.alto);V.x=(r.width-POS.ancho*V.k)/2;V.y=12;vista();}
+function centra(id){$('vw').classList.remove('suave');var r=$('vs').getBoundingClientRect(),o=POS[id];V.k=Math.max(V.k,.85);V.x=r.width/2-(o.x+W/2)*V.k;V.y=r.height/3-o.y*V.k;vista();}
+function zoom(f,cx,cy){$('vw').classList.remove('suave');var r=$('vs').getBoundingClientRect();if(cx==null){cx=r.width/2;cy=r.height/2;}var k=Math.min(2.5,Math.max(.08,V.k*f));V.x=cx-(cx-V.x)*k/V.k;V.y=cy-(cy-V.y)*k/V.k;V.k=k;vista();}
+/* Autoajuste: encuadra el puesto y sus subordinados directos, con el puesto centrado arriba. */
+function enfoca(id){
+  var r=$('vs').getBoundingClientRect(),o=POS[id],cx=o.x+W/2,medio=W/2,abajo=o.y+AL;
+  (H[id]||[]).forEach(function(c){var p=POS[c];if(!p)return;medio=Math.max(medio,cx-p.x,p.x+W-cx);abajo=Math.max(abajo,p.y+AL);});
+  V.k=Math.max(.35,Math.min(1,(r.width-32)/(2*medio),(r.height-32)/(abajo-o.y)));
+  V.x=r.width/2-cx*V.k;V.y=16-o.y*V.k;
+  $('vw').classList.add('suave');vista();
+}
+function quieto(){$('vw').classList.remove('suave');}
+function alterna(id){quieto();SEL=id;var o=POS[id],sx=V.x+o.x*V.k,sy=V.y+o.y*V.k;if(H[id])AB[id]=!AB[id];pinta();V.x=sx-POS[id].x*V.k;V.y=sy-POS[id].y*V.k;vista();
+  if(H[id]&&AB[id]){$('vw').getBoundingClientRect();enfoca(id);}}
 function carga(d){
   P={};H={};COL=d.c||{};RAIZ=null;
   d.p.forEach(function(r){P[String(r[0])]={n:tc(r[1]),pu:r[2]||'',su:r[3]||'',nv:Number(r[4])||9,j:r[5]==null?null:String(r[5])};});
@@ -285,7 +297,7 @@ $('bRef').onclick=cargar;$('bOut').onclick=function(){cerrarServidor();mostrarLo
 $('q').addEventListener('change',function(){var t=norm(this.value);if(!t)return;var id=Object.keys(P).filter(function(k){return norm(P[k].n+' · '+P[k].pu).indexOf(t)>=0;})[0];if(!id)return;
   for(var j=P[id].j,i=0;j&&P[j]&&i<50;j=P[j].j,i++)AB[j]=true;SEL=id;pinta();centra(id);});
 var PT=new Map(),MOV=0,TOC=null,st=$('vs');
-st.addEventListener('pointerdown',function(e){PT.set(e.pointerId,e);if(PT.size===1){MOV=0;var b=e.target.closest('.v-n');TOC=b&&b.dataset.id;}else TOC=null;st.setPointerCapture(e.pointerId);});
+st.addEventListener('pointerdown',function(e){quieto();PT.set(e.pointerId,e);if(PT.size===1){MOV=0;var b=e.target.closest('.v-n');TOC=b&&b.dataset.id;}else TOC=null;st.setPointerCapture(e.pointerId);});
 st.addEventListener('pointermove',function(e){var a=PT.get(e.pointerId);if(!a)return;
   if(PT.size===1){V.x+=e.clientX-a.clientX;V.y+=e.clientY-a.clientY;MOV+=Math.abs(e.clientX-a.clientX)+Math.abs(e.clientY-a.clientY);vista();}
   else{var o=Array.from(PT.values()).filter(function(p){return p.pointerId!==e.pointerId;})[0],r=st.getBoundingClientRect(),d0=Math.hypot(a.clientX-o.clientX,a.clientY-o.clientY),d1=Math.hypot(e.clientX-o.clientX,e.clientY-o.clientY);if(d0)zoom(d1/d0,(e.clientX+o.clientX)/2-r.left,(e.clientY+o.clientY)/2-r.top);}
@@ -293,7 +305,7 @@ st.addEventListener('pointermove',function(e){var a=PT.get(e.pointerId);if(!a)re
 st.addEventListener('pointerup',function(e){PT.delete(e.pointerId);if(TOC&&MOV<8)alterna(TOC);TOC=null;});
 st.addEventListener('pointercancel',function(e){PT.delete(e.pointerId);TOC=null;});
 st.addEventListener('keydown',function(e){var b=e.target.closest('.v-n');if(b&&(e.key==='Enter'||e.key===' ')){e.preventDefault();alterna(b.dataset.id);}});
-st.addEventListener('wheel',function(e){e.preventDefault();var r=st.getBoundingClientRect();zoom(e.deltaY<0?1.12:.89,e.clientX-r.left,e.clientY-r.top);},{passive:false});
+st.addEventListener('wheel',function(e){e.preventDefault();quieto();var r=st.getBoundingClientRect();zoom(e.deltaY<0?1.12:.89,e.clientX-r.left,e.clientY-r.top);},{passive:false});
 $('fLogin').addEventListener('submit',function(ev){ev.preventDefault();
   var correo=$('lgCorreo').value.trim(),cod=$('lgCodigo').value.trim(),rec=$('lgRec').checked,a=$('lgAviso'),b=$('lgBtn');
   if(!correo||!cod){a.textContent='Escribe tu correo/teléfono y tu código de acceso.';a.classList.add('cs-error');return;}
