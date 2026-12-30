@@ -153,7 +153,8 @@
 #vs{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;flex:1;position:relative;overflow:hidden;touch-action:none;cursor:grab}
 #vw{position:absolute;left:0;top:0;transform-origin:0 0}#vw svg{position:absolute;left:0;top:0;overflow:visible}
 #vw path{fill:none;stroke:var(--text-dim);stroke-width:1.6}#vw path.d{stroke-dasharray:7 5}
-.v-n{position:absolute;width:230px;height:68px;text-align:left;font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line);border-left:6px solid;border-radius:11px;padding:6px 9px;overflow:hidden;cursor:pointer}
+.v-n{position:absolute;width:230px;height:82px;text-align:left;font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line);border-left:6px solid;border-radius:11px;padding:6px 9px;overflow:hidden;cursor:pointer}
+.v-n div.pu{white-space:normal;line-height:13px;max-height:26px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .v-n div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:var(--text-dim)}.v-n .nm{font-size:13px;font-weight:700;color:var(--text)}
 .v-n div:last-of-type{padding-right:30px}
 .v-n.sel{outline:3px solid var(--accent)}.v-n i{position:absolute;right:8px;bottom:5px;font-size:11px;font-style:normal;font-weight:700}
@@ -217,7 +218,7 @@ function mostrarLogin(msg){ocultarCarga();$('app').hidden=true;$('acc').hidden=t
 function cerrarServidor(){if(!SES)return;try{fetch(API,{method:'POST',keepalive:true,headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'cerrarSesionServidor',correo:SES.correo,token:SES.token})}).catch(function(){});}catch(e){}borrarSes();SES=null;}
 function vencida(){borrarSes();SES=null;mostrarLogin('Tu sesión venció. Inicia sesión de nuevo.');}
 
-var P={},H={},COL={},AB={},RAIZ=null,SEL=null,POS={},V={x:0,y:0,k:1},W=230,AL=68,G=24;
+var P={},H={},COL={},AB={},RAIZ=null,SEL=null,POS={},V={x:0,y:0,k:1},W=230,AL=82,G=24;
 /*LAYOUT*/
 function lateral(c){return !H[c]&&/^(asistente|secretari|chofer personal)/i.test(P[c].pu);}
 function punteado(c){return /^chofer personal/i.test(P[c].pu);}
@@ -227,8 +228,8 @@ function arma(k,out){
   function yo(x,y){out.n.push({id:k,x:x-W/2,y:y});}
   if(!hs.length)return{l:W/2,r:W/2,h:AL,d:yo};
   var lat=hs.filter(lateral),resto=hs.filter(function(c){return !lateral(c);}),niv=[];
-  /* Franjas solo entre mandos (niveles 1 a 4); del 5 en adelante van todos en la misma fila. */
-  resto.forEach(function(c){var v=Math.min(P[c].nv,5),u=niv[niv.length-1];if(u&&u.nv===v)u.c.push(c);else niv.push({nv:v,c:[c]});});
+  /* Franjas solo entre mandos (niveles 1 a 5); del 6 en adelante van todos en la misma fila. */
+  resto.forEach(function(c){var v=Math.min(P[c].nv,6),u=niv[niv.length-1];if(u&&u.nv===v)u.c.push(c);else niv.push({nv:v,c:[c]});});
   var l=W/2,r=W/2,h=AL,yy=AL+22+(lat.length?Math.ceil(lat.length/2)*(AL+10)+14:0);
   if(lat.length){r=Math.max(r,W+20);if(lat.length>1)l=Math.max(l,W+20);h=yy;}
   var bandas=niv.map(function(b,i){
@@ -252,7 +253,7 @@ function pinta(){
   var out={n:[],e:[]},a=arma(RAIZ,out);a.d(a.l,0);POS={};
   var h='<svg width="1" height="1">'+out.e.map(function(e){return '<path'+(e[1]?' class="d"':'')+' d="'+e[0]+'"/>';}).join('')+'</svg>';
   out.n.forEach(function(o){var p=P[o.id],n=(H[o.id]||[]).length;POS[o.id]=o;
-    h+='<button class="v-n'+(SEL===o.id?' sel':'')+'" data-id="'+esc(o.id)+'" style="left:'+o.x+'px;top:'+o.y+'px;border-left-color:#'+esc(COL[p.nv]||'888888')+'"><div>'+esc(p.pu)+'</div><div class="nm">'+esc(p.n)+'</div><div>'+esc((/^n/.test(o.id)?'Sin ID':'ID '+o.id)+' · '+p.su)+'</div>'+(n?'<i>'+(AB[o.id]?'▴ ':'▾ ')+n+'</i>':'')+'</button>';});
+    h+='<button class="v-n'+(SEL===o.id?' sel':'')+'" data-id="'+esc(o.id)+'" style="left:'+o.x+'px;top:'+o.y+'px;border-left-color:#'+esc(COL[p.nv]||'888888')+'"><div class="pu">'+esc(p.pu)+'</div><div class="nm">'+esc(p.n)+'</div><div>'+esc((/^n/.test(o.id)?'Sin ID':'ID '+o.id)+' · '+p.su)+'</div>'+(n?'<i>'+(AB[o.id]?'▴ ':'▾ ')+n+'</i>':'')+'</button>';});
   $('vw').innerHTML=h;POS.ancho=a.l+a.r;POS.alto=a.h;
 }
 function ajusta(){var r=$('vs').getBoundingClientRect();V.k=Math.min(1,(r.width-24)/POS.ancho,(r.height-24)/POS.alto);V.x=(r.width-POS.ancho*V.k)/2;V.y=12;vista();}
