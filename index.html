@@ -208,7 +208,7 @@ function mostrarErrorCarga(msg){
 </script>
 <script>
 var $=function(i){return document.getElementById(i);};
-var API='https://catalogo-labarata-proxy.catalogo-labarata.workers.dev', CORREO_OK='coodinadorgenref@gmail.com', CLAVE='gc_org_sesion_v1', SES=null;
+var API='https://catalogo-labarata-proxy.catalogo-labarata.workers.dev', CLAVE='gc_org_sesion_v1', SES=null;
 function post(o){return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(o)}).then(function(r){return r.text();}).then(function(t){try{return JSON.parse(t);}catch(e){throw new Error('Respuesta inválida del servidor.');}});}
 function leerSes(){try{return JSON.parse(sessionStorage.getItem(CLAVE)||localStorage.getItem(CLAVE)||'null');}catch(e){return null;}}
 function guardarSes(s,rec){try{sessionStorage.setItem(CLAVE,JSON.stringify(s));if(rec)localStorage.setItem(CLAVE,JSON.stringify(s));}catch(e){}}
@@ -301,13 +301,12 @@ $('fLogin').addEventListener('submit',function(ev){ev.preventDefault();
   post({action:'login',app:'organigrama',correo:correo,codigoAcceso:cod,dispositivo:'Organigrama GC - navegador',recordarme:rec}).then(function(d){
     if(!d.success){a.textContent=d.message||'No se pudo iniciar sesión.';a.classList.add('cs-error');b.disabled=false;return;}
     SES={correo:d.correo,token:d.token};
-    if(String(d.correo||'').toLowerCase().trim()!==CORREO_OK){cerrarServidor();a.textContent='Esta cuenta no tiene acceso al organigrama.';a.classList.add('cs-error');b.disabled=false;return;}
     guardarSes(SES,rec);$('lgCodigo').value='';$('login').hidden=true;cargar();
   }).catch(function(e){a.textContent='Error de conexión: '+e.message;a.classList.add('cs-error');b.disabled=false;});
 });
 
 SES=leerSes();
-if(SES&&String(SES.correo||'').toLowerCase().trim()===CORREO_OK&&SES.token){cargar();}else{borrarSes();SES=null;mostrarLogin();}
+if(SES&&SES.token){cargar();}else{borrarSes();SES=null;mostrarLogin();}
 </script>
 </body>
 </html>
