@@ -271,7 +271,10 @@ function enfoca(id){
 }
 function quieto(){$('vw').classList.remove('suave');}
 function alterna(id){quieto();SEL=id;var o=POS[id],sx=V.x+o.x*V.k,sy=V.y+o.y*V.k;if(H[id])AB[id]=!AB[id];pinta();V.x=sx-POS[id].x*V.k;V.y=sy-POS[id].y*V.k;vista();
-  if(H[id]&&AB[id]){$('vw').getBoundingClientRect();enfoca(id);}}
+  if(!H[id])return;
+  var f=id,j=P[id].j;
+  if(!AB[id]&&j&&POS[j]){f=SEL=j;document.querySelectorAll('.v-n').forEach(function(e){e.classList.toggle('sel',e.dataset.id===j);});}
+  $('vw').getBoundingClientRect();enfoca(f);}
 function carga(d){
   P={};H={};COL=d.c||{};RAIZ=null;
   d.p.forEach(function(r){P[String(r[0])]={n:tc(r[1]),pu:r[2]||'',su:r[3]||'',nv:Number(r[4])||9,j:r[5]==null?null:String(r[5])};});
