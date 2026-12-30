@@ -150,7 +150,7 @@
 .v-app{display:flex;flex-direction:column;height:100%}.v-app[hidden]{display:none}
 .v-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;background:var(--surface);border-bottom:1px solid var(--line)}
 .v-bar b{margin-right:auto}.v-bar button,.v-bar input{font:inherit;font-size:13px;padding:7px 10px;border-radius:9px;border:1px solid var(--line);background:var(--surface-2);color:var(--text)}
-#vs{flex:1;position:relative;overflow:hidden;touch-action:none;cursor:grab}
+#vs{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;flex:1;position:relative;overflow:hidden;touch-action:none;cursor:grab}
 #vw{position:absolute;left:0;top:0;transform-origin:0 0}#vw svg{position:absolute;left:0;top:0;overflow:visible}
 #vw path{fill:none;stroke:var(--text-dim);stroke-width:1.6}#vw path.d{stroke-dasharray:7 5}
 .v-n{position:absolute;width:230px;height:68px;text-align:left;font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line);border-left:6px solid;border-radius:11px;padding:6px 9px;overflow:hidden;cursor:pointer}
@@ -226,10 +226,9 @@ function arma(k,out){
   var hs=AB[k]?(H[k]||[]).slice().sort(function(a,b){return lateral(b)-lateral(a)||P[a].nv-P[b].nv||P[a].n.localeCompare(P[b].n);}):[];
   function yo(x,y){out.n.push({id:k,x:x-W/2,y:y});}
   if(!hs.length)return{l:W/2,r:W/2,h:AL,d:yo};
-  if(hs.every(function(c){return !H[c];}))return{l:W/2,r:W/2+24,h:AL+hs.length*(AL+10)+6,d:function(x,y){yo(x,y);var t=x-W/2+10;
-    hs.forEach(function(c,i){var cy=y+AL+16+i*(AL+10);out.n.push({id:c,x:x-W/2+24,y:cy});out.e.push(['M'+t+' '+(y+AL)+'V'+(cy+AL/2)+'H'+(x-W/2+24),punteado(c)]);});}};
   var lat=hs.filter(lateral),resto=hs.filter(function(c){return !lateral(c);}),niv=[];
-  resto.forEach(function(c){var u=niv[niv.length-1];if(u&&u.nv===P[c].nv)u.c.push(c);else niv.push({nv:P[c].nv,c:[c]});});
+  /* Franjas solo entre mandos (niveles 1 a 4); del 5 en adelante van todos en la misma fila. */
+  resto.forEach(function(c){var v=Math.min(P[c].nv,5),u=niv[niv.length-1];if(u&&u.nv===v)u.c.push(c);else niv.push({nv:v,c:[c]});});
   var l=W/2,r=W/2,h=AL,yy=AL+22+(lat.length?Math.ceil(lat.length/2)*(AL+10)+14:0);
   if(lat.length){r=Math.max(r,W+20);if(lat.length>1)l=Math.max(l,W+20);h=yy;}
   var bandas=niv.map(function(b,i){
